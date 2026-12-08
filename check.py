@@ -387,6 +387,45 @@ try:
 except Exception as e:
     fail("cache_tag", f"{type(e).__name__}: {e}")
 
+print("== 6c. screen_capture: детектор смены кадра (dhash) ==")
+try:
+    if not has_module("PIL"):
+        skip("dhash", "PIL не установлен в этом интерпретаторе")
+    else:
+        from PIL import Image as _PILImage, ImageDraw as _IDraw
+        import screen_capture as _sc
+
+        _a = os.path.join(ROOT, "temp", "_dhash_a.png")
+        _b = os.path.join(ROOT, "temp", "_dhash_b.png")
+        _sc._last_hash = None
+        try:
+            _img_a = _PILImage.new("RGB", (64, 64), "white")
+            _d = _IDraw.Draw(_img_a)
+            for _y in range(8):
+                for _x in range(8):
+                    if (_x + _y) % 2 == 0:
+                        _d.rectangle([_x * 8, _y * 8, _x * 8 + 7, _y * 8 + 7], fill="black")
+            _img_a.save(_a)
+            _PILImage.new("RGB", (64, 64), "white").save(_b)
+
+            assert _sc._dhash(_PILImage.open(_a)) != _sc._dhash(_PILImage.open(_b)), \
+                "шахматка и белый лист дали один хэш"
+            ok("dhash: разные кадры -> разный хэш")
+
+            assert _sc.is_unchanged(_a) is False, "первый кадр не может быть 'тот же'"
+            assert _sc.is_unchanged(_a) is True, "повтор того же кадра -> True"
+            assert _sc.is_unchanged(_b) is False, "другой кадр -> False"
+            ok("dhash: первый False, повтор True, другой False")
+        finally:
+            _sc._last_hash = None
+            for _p in (_a, _b):
+                try:
+                    os.remove(_p)
+                except OSError:
+                    pass
+except Exception as e:
+    fail("dhash", f"{type(e).__name__}: {e}")
+
 print("== 7. Опциональные зависимости (SKIP = нет в этом python) ==")
 for mod, label in [
     ("requests", "LLM cloud"),

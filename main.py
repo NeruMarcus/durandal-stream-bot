@@ -264,7 +264,11 @@ async def _speak(text: str) -> bool:
                 final = await asyncio.wait_for(
                     asyncio.to_thread(process_speech, tts_path), timeout=30
                 )
-                _cleanup(tts_path)
+                # process_speech при отказе ffmpeg возвращает сам tts_path как
+                # «играть сухую речь» — удалять его до воспроизведения нельзя,
+                # иначе реплика молча пропадает.
+                if final != tts_path:
+                    _cleanup(tts_path)
             except Exception:
                 final = tts_path
 

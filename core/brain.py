@@ -25,13 +25,13 @@ class Brain:
         self._last_request = 0.0
 
     async def generate(self, system: str, user: str) -> tuple[str, str]:
-        now = time.time()
+        now = time.monotonic()
         since_last = now - self._last_request
         if since_last < 2.0:
             await asyncio.sleep(2.0 - since_last)
         # Троттл обновляем сразу: иначе серия ошибок даёт burst повторных
         # запросов, когда Ollama и так под нагрузкой.
-        self._last_request = time.time()
+        self._last_request = time.monotonic()
 
         messages = [{"role": "system", "content": system}]
         messages.extend(self.memory.get_context(12))
