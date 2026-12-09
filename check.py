@@ -90,13 +90,16 @@ def has_module(name):
 
 print("== 1. Структура файлов ==")
 for p in [
-    "main.py", "config.py", "personality.py", "overlay_server.py",
+    "main.py", "config.py", "core/personality.py", "overlay_server.py",
     "screen_capture.py", "rvc_convert.py", "rvc_daemon.py", "logger.py",
     "run.bat", "requirements.txt", ".env.example", ".gitignore",
     "README.md", "LICENSE",
     "docs/screenshots/overlay_speaking.png", "docs/screenshots/overlay_idle.png",
-    "core/brain.py", "core/emotions.py", "core/memory.py", "core/ollama.py", "Modelfile",
+    "core/brain.py", "core/emotions.py", "core/memory.py", "core/llm.py",
+    "core/ollama.py", "core/gigachat.py", "core/prompts.py", "Modelfile",
     "twitch/chat.py", "voice/tts.py", "voice/audiofx.py",
+    "assets/overlay.html", "assets/fonts/JetBrainsMono-Regular.ttf",
+    "assets/certs/russian_trusted_ca.pem",
     "temp/.gitkeep", "auth_twitch.py",
 ]:
     if os.path.exists(os.path.join(ROOT, p)):
@@ -143,18 +146,23 @@ try:
 except Exception as e:
     fail("logger", str(e))
 
-print("== 3b. core.ollama: сбой LLM больше не молчит ==")
+print("== 3b. core.llm: сбой LLM не молчит + выбор провайдера ==")
 try:
-    import core.ollama as O
+    import core.llm as L
+    import core.ollama as OL
 
-    assert issubclass(O.LLMUnavailable, O.LLMError)
-    assert issubclass(O.LLMTimeout, O.LLMError)
-    assert issubclass(O.LLMHTTPError, O.LLMError)
-    ok("ollama: LLMError — общий предок (сервер/таймаут/HTTP)")
+    assert issubclass(L.LLMUnavailable, L.LLMError)
+    assert issubclass(L.LLMTimeout, L.LLMError)
+    assert issubclass(L.LLMHTTPError, L.LLMError)
+    ok("llm: LLMError — общий предок (сервер/таймаут/HTTP)")
 
-    assert callable(O.health) and callable(O.ensure_server)
-    ok("ollama: health/ensure_server есть (сторож сервера)")
+    assert callable(L.health) and callable(L.ensure_server)
+    ok("llm: health/ensure_server есть (сторож сервера)")
 
+    assert Config.LLM_PROVIDER in ("ollama", "gigachat"), Config.LLM_PROVIDER
+    ok(f"llm: провайдер понятен ({Config.LLM_PROVIDER})")
+
+    # Транспорт Ollama проверяем напрямую: под gigachat фасад ушёл бы в сеть.
     import requests as _rq
     _orig_post = _rq.post
 
@@ -163,18 +171,34 @@ try:
 
     _rq.post = _boom
     try:
-        O.chat([{"role": "user", "content": "x"}], "m", 5, 0.5, timeout=1)
+        OL.chat([{"role": "user", "content": "x"}], "m", 5, 0.5, timeout=1)
         fail("ollama: закрытый сервер", "chat вернул без ошибки")
-    except O.LLMUnavailable:
+    except OL.LLMUnavailable:
         ok("ollama: закрытый сервер -> LLMUnavailable (а не молчаливый None)")
     finally:
         _rq.post = _orig_post
+
+    from core import gigachat as GC
+
+    _saved = Config.LLM_PROVIDER
+    try:
+        Config.LLM_PROVIDER = "ollama"
+        assert L._backend() is OL
+        Config.LLM_PROVIDER = "gigachat"
+        assert L._backend() is GC
+    finally:
+        Config.LLM_PROVIDER = _saved
+    ok("llm: фасад выбирает бэкенд по LLM_PROVIDER")
+
+    label = Config.llm_label()
+    assert label.startswith(("ollama ", "gigachat ")), label
+    ok(f"llm: подпись модели для логов ({label})")
 except Exception as e:
-    fail("ollama", f"{type(e).__name__}: {e}")
+    fail("llm", f"{type(e).__name__}: {e}")
 
 print("== 4. personality + core.emotions (без сети) ==")
 try:
-    import personality as P
+    import core.personality as P
     from core.emotions import EMOTION_OUT, parse_emotion
 
     t, emo = parse_emotion("[angry] Ты опять мимо")
@@ -230,7 +254,7 @@ except Exception as e:
 
 print("== 4b. personality: фильтры фраз (чистая логика) ==")
 try:
-    import personality as P2
+    import core.personality as P2
 
     assert P2._strip_detail_line("KAD: ГЕЙМПЛЕЙ — бежит\nРаннер идёт в болото") == "Раннер идёт в болото"
     assert P2._strip_detail_line("KAD: одно") == "KAD: одно"
@@ -268,6 +292,33 @@ try:
     ok("filters: дедуп ловит повтор, remember хранит без тега")
 except Exception as e:
     fail("filters", f"{type(e).__name__}: {e}")
+
+print("== 4c. prompts: тексты и банки заготовок ==")
+try:
+    from core.prompts import (
+        _CHAT_FALLBACKS,
+        _CHAT_SYSTEM,
+        _PHRASE_SYSTEM,
+        _QUICK_FALLBACKS,
+        _SCENE_SYSTEM,
+    )
+
+    for name, text in (("scene", _SCENE_SYSTEM), ("phrase", _PHRASE_SYSTEM),
+                       ("chat", _CHAT_SYSTEM)):
+        assert len(text) > 200, f"{name}: промпт подозрительно короткий"
+    ok("prompts: три системных промпта на месте")
+
+    assert "ТИП: описание" in _SCENE_SYSTEM
+    assert "emotion" in _PHRASE_SYSTEM and "emotion" in _CHAT_SYSTEM
+    ok("prompts: формат ответа задан в сцене и обеих ролях")
+
+    assert len(_QUICK_FALLBACKS) >= 30, len(_QUICK_FALLBACKS)
+    assert len(_CHAT_FALLBACKS) >= 5, len(_CHAT_FALLBACKS)
+    assert not set(_QUICK_FALLBACKS) & set(_CHAT_FALLBACKS)
+    ok(f"prompts: заготовки раздельные ({len(_QUICK_FALLBACKS)} кадр / "
+       f"{len(_CHAT_FALLBACKS)} чат)")
+except Exception as e:
+    fail("prompts", f"{type(e).__name__}: {e}")
 
 print("== 5. core.memory / brain parsing ==")
 try:
@@ -341,6 +392,19 @@ try:
         assert _env and all(0.0 <= v <= 1.0 for v in _env), _env
         assert max(_env) == 1.0 and min(_env) < 0.6, _env
         ok(f"rms_envelope: пик 1.0, тишина ниже (кадров {len(_env)})")
+    finally:
+        os.remove(_wav)
+    # Стерео: сигнал только в правом канале. Старый срез [::2] брал левый
+    # (тишину) и возвращал [] — эквалайзер молчал.
+    with _wave.open(_wav, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(_struct.pack("<hh", 0, 8000) * 8000)
+    try:
+        _env = _rms(_wav)
+        assert _env and max(_env) == 1.0, _env
+        ok("rms_envelope: стерео — каналы смешиваются, правый не теряется")
     finally:
         os.remove(_wav)
     with _wave.open(_wav, "wb") as w:  # 8 бит не поддерживаем

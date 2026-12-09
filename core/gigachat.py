@@ -5,7 +5,7 @@
 хранилище + attachments в сообщении. Плюс российские корневые сертификаты
 Минцифры (их нет в стандартном CA-бандле).
 
-Импортирует те же типизированные ошибки из core.ollama — вызывающие (personality,
+Импортирует те же типизированные ошибки из core.llm — вызывающие (personality,
 brain, main) не знают, какой провайдер под капотом, и обрабатывают один таксон.
 """
 
@@ -18,7 +18,7 @@ import requests
 
 from config import Config
 from logger import logger
-from core.ollama import LLMError, LLMUnavailable, LLMTimeout, LLMHTTPError
+from core.llm import LLMError, LLMUnavailable, LLMTimeout, LLMHTTPError
 
 _AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
 _API_BASE = "https://api.giga.chat/v1"
@@ -147,7 +147,7 @@ def chat(
     timeout: int = 60,
 ) -> str | None:
     """Ответ модели или None (модель ответила пустотой). Транспортные сбои —
-    через LLMError, как в core.ollama.chat. `model` не используется: у GigaChat
+    через LLMError, как в core.llm.chat. `model` не используется: у GigaChat
     текст идёт через GIGACHAT_MODEL, кадр — через GIGACHAT_VISION_MODEL."""
     giga_messages, file_ids = _to_gigachat(messages)
     body: dict = {

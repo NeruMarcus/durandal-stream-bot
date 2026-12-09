@@ -14,11 +14,11 @@ from concurrent.futures import ThreadPoolExecutor
 import imageio_ffmpeg
 
 from config import Config
-from personality import (
+from core.personality import (
     generate_vision_commentary,
     generate_fallback,
-    _CHAT_SYSTEM,
 )
+from core.prompts import _CHAT_SYSTEM
 from core.brain import Brain
 from logger import logger
 
@@ -154,7 +154,14 @@ def _rms_envelope(path: str, fps: int = 15) -> list[float]:
         samples = array.array("h")
         samples.frombytes(frames)
         if channels > 1:
-            samples = samples[::channels]
+            # Микшируем каналы: срез [::channels] брал бы только левый, и при
+            # сигнале в правом канале эквалайзер молчал бы.
+            mono = array.array("h")
+            mono.extend(
+                sum(samples[i:i + channels]) // channels
+                for i in range(0, len(samples) - channels + 1, channels)
+            )
+            samples = mono
         step = max(1, rate // fps)
         rms = []
         for i in range(0, len(samples), step):
@@ -301,14 +308,19 @@ async def _vision_loop():
             await asyncio.sleep(Config.COMMENT_INTERVAL)
             continue
         _set_status("ANALYZING // FRAME")
-        # Сторож LLM: закрытая Ollama иначе даёт 90с ожидания и «Vision сцена:
+        # Сторож LLM: закрытый сервер иначе даёт 90с ожидания и «Vision сцена:
         # пусто» в логе, а реплика всё равно уходит заготовкой. Проверяем (и,
-        # если разрешено, поднимаем сервер) до вызова зрения.
-        from core.ollama import ensure_server
+        # если разрешено, поднимаем Ollama) до вызова зрения.
+        from core.llm import ensure_server
         if not await asyncio.to_thread(ensure_server):
+            where = (
+                "GigaChat: проверь ключ и сеть"
+                if Config.LLM_PROVIDER == "gigachat"
+                else "включи OLLAMA_AUTOSTART или подними `ollama serve`"
+            )
             logger.error(
-                "Vision: Ollama недоступна — комментарий заготовкой "
-                "(включи OLLAMA_AUTOSTART или подними `ollama serve`)"
+                f"Vision: {Config.llm_label(vision=True)} недоступна — "
+                f"комментарий заготовкой ({where})"
             )
             result = generate_fallback()
             pending = None
@@ -444,25 +456,27 @@ def _warmup_rvc():
 
 
 def _warmup_llm():
-    """ Греем локальную модель заранее: первая реплика не будет ждать загрузки. """
-    from core.ollama import LLMError, chat as ollama_chat, ensure_server
+    """Греем модель заранее: первая реплика не будет ждать загрузки.
+    Для Ollama это ещё и гейт — холодная модель упирается в таймаут."""
+    from core.llm import LLMError, chat as llm_chat, ensure_server
 
+    label = Config.llm_label()
     if not ensure_server():
-        logger.error("LLM warmup: Ollama недоступна — комментарии пойдут заготовками")
+        logger.error(f"LLM warmup: {label} недоступна — комментарии пойдут заготовками")
         return
     try:
-        text = ollama_chat(
+        text = llm_chat(
             [{"role": "user", "content": "Ответь одним словом: готов."}],
             Config.LLM_MODEL,
             20,
             0.5,
         )
         if text:
-            logger.info(f"LLM warmup ok: {Config.LLM_MODEL}")
+            logger.info(f"LLM warmup ok: {label}")
         else:
-            logger.warning(f"LLM warmup {Config.LLM_MODEL}: пустой ответ")
+            logger.warning(f"LLM warmup {label}: пустой ответ")
     except LLMError as e:
-        logger.warning(f"LLM warmup {Config.LLM_MODEL}: {e}")
+        logger.warning(f"LLM warmup {label}: {e}")
 
 
 # ── Main ────────────────────────────────────────────────────────────────────

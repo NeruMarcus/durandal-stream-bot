@@ -1,13 +1,10 @@
-"""Нативный /api/chat Ollama (не OpenAI-совместимый /v1).
+"""Локальный бэкенд Ollama: нативный /api/chat, не OpenAI-совместимый /v1.
 
 Причина: у нативного API images: [base64 без префикса] и параметр "think",
 который гасит болтовню думающих моделей. Плюс один слой меньше между
 нами и локальным сервером.
 
-Сбой транспорта больше не глотается в None: chat бросает LLMError (см. ниже),
-чтобы вызывающий видел причину — «Ollama закрыта» и «Ollama не успела за 90с»
-раньше выглядели одинаково («Vision сцена: пусто») и реплика молча уходила
-заготовкой.
+Ошибки — из core.llm: этот модуль только транспорт, выбор провайдера выше.
 """
 
 import shutil
@@ -18,23 +15,8 @@ import time
 import requests
 
 from config import Config
+from core.llm import LLMError, LLMHTTPError, LLMTimeout, LLMUnavailable
 from logger import logger
-
-
-class LLMError(RuntimeError):
-    """LLM-запрос не дошёл: сервер недоступен, таймаут или HTTP-ошибка."""
-
-
-class LLMUnavailable(LLMError):
-    """Ollama не слушает порт (закрыта или упала)."""
-
-
-class LLMTimeout(LLMError):
-    """Ollama не ответила в отведённое время (GPU забит игрой/OBS)."""
-
-
-class LLMHTTPError(LLMError):
-    """Ollama ответила HTTP-ошибкой."""
 
 
 def _host() -> str:
@@ -68,9 +50,6 @@ def _to_native(messages: list) -> list:
 
 def health(timeout: float = 2.0) -> bool:
     """Отвечает ли сервер Ollama. Дёшево: GET /api/version, модель не трогаем."""
-    if Config.LLM_PROVIDER == "gigachat":
-        from core import gigachat
-        return gigachat.health(timeout)
     try:
         return requests.get(f"{_host()}/api/version", timeout=timeout).status_code == 200
     except Exception:
@@ -86,9 +65,6 @@ _AUTOSTART_COOLDOWN = 300.0  # сек: не плодим `ollama serve` на к�
 def ensure_server(wait: float = 25.0) -> bool:
     """True, если Ollama отвечает. Если лежит и разрешён автостарт — поднимаем
     `ollama serve` (не чаще раза в 5 минут) и ждём до `wait` секунд."""
-    if Config.LLM_PROVIDER == "gigachat":
-        from core import gigachat
-        return gigachat.ensure_server(wait)
     global _last_autostart
     if health():
         return True
@@ -134,11 +110,7 @@ def chat(
     extra_options: dict | None = None,
     timeout: int = 60,
 ) -> str | None:
-    """Ответ модели или None (модель ответила пустотой). Транспортные сбои —
-    через LLMError: вызывающий решает, ждать или идти в фолбэк."""
-    if Config.LLM_PROVIDER == "gigachat":
-        from core import gigachat
-        return gigachat.chat(messages, model, max_tokens, temperature, extra_options, timeout)
+    """Ответ модели или None (модель ответила пустотой)."""
     options = {
         "temperature": temperature,
         "num_predict": max_tokens,

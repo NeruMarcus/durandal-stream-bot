@@ -22,8 +22,8 @@ def _env_float(name: str, default: float) -> float:
 class Config:
     COMMENT_INTERVAL: int = _env_int("COMMENT_INTERVAL", 45)
     MONITOR_INDEX: int = _env_int("MONITOR_INDEX", 1)
-    # LLM: только локальный Ollama — без VPN, без лимитов, без интернета.
-    # OpenAI-совместимый API: http://localhost:11434/v1
+    # LLM: локальный Ollama (дефолт) или облако GigaChat — см. LLM_PROVIDER.
+    # Ollama: без VPN, без лимитов, без интернета, но занимает VRAM.
     LLM_BASE_URL: str = os.getenv(
         "LLM_BASE_URL", "http://localhost:11434/v1"
     ).rstrip("/")
@@ -87,6 +87,15 @@ class Config:
         "ru-RU-DmitryNeural,en-US-AndrewMultilingualNeural,"
         "en-US-BrianMultilingualNeural",
     )
+
+    @classmethod
+    def llm_label(cls, vision: bool = False) -> str:
+        """Провайдер + модель для логов: название модели зависит от провайдера,
+        иначе в bot.log светится durandal-gemma при работе на GigaChat."""
+        if cls.LLM_PROVIDER == "gigachat":
+            model = cls.GIGACHAT_VISION_MODEL if vision else cls.GIGACHAT_MODEL
+            return f"gigachat {model}"
+        return f"ollama {cls.LLM_MODEL}"
 
 
 # Валидация: бессмысленные значения молча убили бы бота (цикл 0 сек, <0 и т.д.)
