@@ -1,0 +1,14 @@
+# Единые окончания строк: в репозитории LF, в рабочей копии тоже.
+# Без этого git на Windows ругается «LF will be replaced by CRLF» на каждый коммит.
+* text=auto eol=lf
+
+# cmd.exe надёжнее читает CRLF.
+*.bat text eol=crlf
+
+# Бинарники: не пытаться нормализовать и не считать текстовыми в диффах.
+*.png binary
+*.wav binary
+*.pt binary
+*.pth binary
+*.index binary
+*.ttf binary

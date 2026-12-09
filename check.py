@@ -143,6 +143,9 @@ try:
     assert any(isinstance(h, logging.handlers.RotatingFileHandler)
                for h in logging.getLogger().handlers), "нет хендлера bot.log"
     ok("logger: файловый хендлер на месте (песочница в bot.log не пишет)")
+    # Обещание выше надо держать: Twitch-фейки и TTS-тесты иначе сыплют
+    # строки в продовый bot.log. Дальше по песочнице логи не нужны.
+    logging.disable(logging.CRITICAL)
 except Exception as e:
     fail("logger", str(e))
 
@@ -450,6 +453,92 @@ try:
     ok("cache_path: устройство RVC -> разный файл")
 except Exception as e:
     fail("cache_tag", f"{type(e).__name__}: {e}")
+
+print("== 6b2. TTS: цепочка голосов не оставляет эфир без звука ==")
+try:
+    import asyncio as _asyncio
+    import hashlib as _hashlib
+    import wave as _wv
+    from pathlib import Path as _Path
+
+    import voice.tts as _tts
+
+    def _write_quiet(path):
+        with _wv.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(24000)
+            w.writeframes(b"\x00\x00" * 2400)
+
+    _cache = _Path(ROOT) / "temp" / "_check_tts_cache"
+    _quiet = _Path(ROOT) / "temp" / "_check_tts.wav"
+    _write_quiet(str(_quiet))
+    _saved = (_tts._VOICES, _tts._CACHE_DIR, _tts._edge_save, _tts._post_process)
+    _text_ok = "проверка цепочки голосов"
+    _text_dead = "проверка полной тишины"
+    _created = [
+        _Path(ROOT) / "temp" / f"tts_{_hashlib.md5(t.encode()).hexdigest()[:8]}.wav"
+        for t in (_text_ok, _text_dead)
+    ]
+    try:
+        _tts._VOICES = [("voice-a", 1), ("voice-b", 1)]
+        _tts._CACHE_DIR = _cache
+        calls = []
+
+        async def _fake_edge(text, path, voice="x"):
+            calls.append(voice)
+            if voice == "voice-a":
+                raise RuntimeError("NoAudioReceived")
+            _write_quiet(path)
+
+        _tts._edge_save = _fake_edge
+        _tts._post_process = lambda raw, f0: (str(_quiet), True)
+
+        out = _asyncio.run(_tts.text_to_speech(_text_ok))
+        assert out and os.path.exists(out), "нет файла на выходе"
+        assert calls == ["voice-a", "voice-a", "voice-b"], calls
+        ok("tts: голос A молчит -> 2 попытки -> голос B, звук есть")
+
+        calls.clear()
+        out2 = _asyncio.run(_tts.text_to_speech(_text_ok))
+        assert out2 and not calls, f"кэш не сработал, вызовы: {calls}"
+        ok("tts: повтор фразы -> кэш, без edge-tts")
+        _created.append(_Path(out2))
+
+        _tts._VOICES = [("voice-a", 1)]
+        calls.clear()
+
+        async def _always_fail(text, path, voice="x"):
+            calls.append(voice)
+            raise RuntimeError("NoAudioReceived")
+
+        _tts._edge_save = _always_fail
+        try:
+            _asyncio.run(_tts.text_to_speech(_text_dead))
+            fail("tts: все голоса молчат", "исключение не брошено (тишина)")
+        except RuntimeError:
+            ok("tts: все голоса молчат -> RuntimeError, а не молчаливый выход")
+        assert calls == ["voice-a", "voice-a"], calls
+    finally:
+        (_tts._VOICES, _tts._CACHE_DIR,
+         _tts._edge_save, _tts._post_process) = _saved
+        for p in _created + [_quiet]:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        if _cache.exists():
+            for f in _cache.iterdir():
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+            try:
+                _cache.rmdir()
+            except OSError:
+                pass
+except Exception as e:
+    fail("tts_chain", f"{type(e).__name__}: {e}")
 
 print("== 6c. screen_capture: детектор смены кадра (dhash) ==")
 try:

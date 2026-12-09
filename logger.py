@@ -15,7 +15,10 @@ def setup_logger(name: str = "durandal") -> logging.Logger:
     root.setLevel(logging.INFO)
 
     fmt = logging.Formatter(
-        "[%(asctime)s] %(levelname)s %(message)s", datefmt="%H:%M:%S"
+        "[%(asctime)s] %(levelname)s %(message)s",
+        # Дата обязательна: bot.log ротируется по 2 МБ, и две сессии в разные
+        # дни иначе неразличимы (маркер «=== запуск ===» для этого и завели).
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
 
     for h in root.handlers[:]:
