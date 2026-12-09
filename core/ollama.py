@@ -68,6 +68,9 @@ def _to_native(messages: list) -> list:
 
 def health(timeout: float = 2.0) -> bool:
     """Отвечает ли сервер Ollama. Дёшево: GET /api/version, модель не трогаем."""
+    if Config.LLM_PROVIDER == "gigachat":
+        from core import gigachat
+        return gigachat.health(timeout)
     try:
         return requests.get(f"{_host()}/api/version", timeout=timeout).status_code == 200
     except Exception:
@@ -83,6 +86,9 @@ _AUTOSTART_COOLDOWN = 300.0  # сек: не плодим `ollama serve` на к�
 def ensure_server(wait: float = 25.0) -> bool:
     """True, если Ollama отвечает. Если лежит и разрешён автостарт — поднимаем
     `ollama serve` (не чаще раза в 5 минут) и ждём до `wait` секунд."""
+    if Config.LLM_PROVIDER == "gigachat":
+        from core import gigachat
+        return gigachat.ensure_server(wait)
     global _last_autostart
     if health():
         return True
@@ -130,6 +136,9 @@ def chat(
 ) -> str | None:
     """Ответ модели или None (модель ответила пустотой). Транспортные сбои —
     через LLMError: вызывающий решает, ждать или идти в фолбэк."""
+    if Config.LLM_PROVIDER == "gigachat":
+        from core import gigachat
+        return gigachat.chat(messages, model, max_tokens, temperature, extra_options, timeout)
     options = {
         "temperature": temperature,
         "num_predict": max_tokens,

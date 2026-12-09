@@ -33,6 +33,20 @@ class Config:
     # заготовки, пока его не поднимут руками. С true бот сам поднимает
     # `ollama serve` и ждёт до 25с.
     OLLAMA_AUTOSTART: bool = os.getenv("OLLAMA_AUTOSTART", "true").lower() == "true"
+    # Провайдер LLM: "ollama" (локально, по умолчанию) или "gigachat" (облако
+    # Сбера). gigachat снимает GPU-нагрузку: vision+текст уходят в облако,
+    # а освободившийся VRAM можно отдать RVC. Требует GIGACHAT_AUTH_KEY.
+    LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+    # GigaChat: auth-key (base64 client_id:client_secret из личного кабинета),
+    # модель текста и vision-модель, и корневые сертификаты Минцифры
+    # (без них api.giga.chat отдаёт SSL CERTIFICATE_VERIFY_FAILED).
+    GIGACHAT_AUTH_KEY: str = os.getenv("GIGACHAT_AUTH_KEY", "")
+    GIGACHAT_MODEL: str = os.getenv("GIGACHAT_MODEL", "GigaChat-2")
+    GIGACHAT_VISION_MODEL: str = os.getenv("GIGACHAT_VISION_MODEL", "GigaChat-2-Max")
+    GIGACHAT_CA_BUNDLE: str = os.getenv(
+        "GIGACHAT_CA_BUNDLE",
+        os.path.join(os.path.dirname(__file__), "assets", "certs", "russian_trusted_ca.pem"),
+    )
     TEMP_DIR: str = os.path.join(os.path.dirname(__file__), "temp")
     OVERLAY_STATE: str = os.path.join(TEMP_DIR, "overlay_state.json")
     # В коде дефолт true (боевой голос Durandal). В .env.example — false,
