@@ -100,9 +100,10 @@ def _has_image(messages: list) -> bool:
     return False
 
 
-def _to_gigachat(messages: list) -> list:
-    """OpenAI-формат (как его строит personality/brain) -> формат GigaChat."""
+def _to_gigachat(messages: list) -> tuple[list, list]:
+    """OpenAI-формат -> (сообщения GigaChat, загруженные file_id для очистки)."""
     out = []
+    file_ids = []
     for m in messages:
         content = m.get("content", "")
         role = m.get("role", "user")
@@ -116,10 +117,25 @@ def _to_gigachat(messages: list) -> list:
                 url = (p.get("image_url") or {}).get("url", "")
                 b64 = url.split(",", 1)[1] if "," in url else url
                 if b64:
-                    entry["attachments"] = [_upload_image(b64)]
+                    fid = _upload_image(b64)
+                    entry["attachments"] = [fid]
+                    file_ids.append(fid)
                 break
         out.append(entry)
-    return out
+    return out, file_ids
+
+
+def _delete_file(file_id: str) -> None:
+    """Убираем картинку из хранилища GigaChat — иначе копятся сотнями за стрим."""
+    try:
+        requests.post(
+            f"{_API_BASE}/files/{file_id}/delete",
+            headers={"Authorization": f"Bearer {_get_token()}", "Accept": "application/json"},
+            timeout=30,
+            verify=_ca_bundle(),
+        )
+    except Exception:
+        pass  # не удалили — мусор в хранилище, но бот не падает
 
 
 def chat(
@@ -133,10 +149,11 @@ def chat(
     """Ответ модели или None (модель ответила пустотой). Транспортные сбои —
     через LLMError, как в core.ollama.chat. `model` не используется: у GigaChat
     текст идёт через GIGACHAT_MODEL, кадр — через GIGACHAT_VISION_MODEL."""
+    giga_messages, file_ids = _to_gigachat(messages)
     body: dict = {
         # Картинка в сообщении => это vision-вызов, берём vision-модель.
         "model": Config.GIGACHAT_VISION_MODEL if _has_image(messages) else Config.GIGACHAT_MODEL,
-        "messages": _to_gigachat(messages),
+        "messages": giga_messages,
         "stream": False,
         "temperature": temperature,
         "max_tokens": max_tokens,
@@ -156,6 +173,9 @@ def chat(
         r.raise_for_status()
     except requests.exceptions.RequestException as e:
         raise _map_error(e) from e
+    finally:
+        for fid in file_ids:
+            _delete_file(fid)
     choices = r.json().get("choices") or []
     content = (choices[0].get("message") or {}).get("content") if choices else None
     if not content or not content.strip():
