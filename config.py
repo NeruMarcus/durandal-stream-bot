@@ -42,7 +42,10 @@ class Config:
     # (без них api.giga.chat отдаёт SSL CERTIFICATE_VERIFY_FAILED).
     GIGACHAT_AUTH_KEY: str = os.getenv("GIGACHAT_AUTH_KEY", "")
     GIGACHAT_MODEL: str = os.getenv("GIGACHAT_MODEL", "GigaChat-2")
-    GIGACHAT_VISION_MODEL: str = os.getenv("GIGACHAT_VISION_MODEL", "GigaChat-2-Max")
+    # Квоты freemium разбиты по моделям: Lite 250M, Pro 40M, Max 25M токенов.
+    # Vision ест ~1500 токенов на кадр, поэтому Pro (40M) даёт ~+60% запаса
+    # против Max при сопоставимом качестве описания кадра.
+    GIGACHAT_VISION_MODEL: str = os.getenv("GIGACHAT_VISION_MODEL", "GigaChat-2-Pro")
     GIGACHAT_CA_BUNDLE: str = os.getenv(
         "GIGACHAT_CA_BUNDLE",
         os.path.join(os.path.dirname(__file__), "assets", "certs", "russian_trusted_ca.pem"),
