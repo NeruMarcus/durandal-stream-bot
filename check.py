@@ -270,6 +270,7 @@ try:
     ok("filters: обрывок надписи срезан, кавычки формата раскрыты")
 
     assert P2._decrutch("жалкая попытка провалилась") == "Попытка провалилась"
+    assert P2._decrutch("Приветствую, смертный.") == "Приветствую, обречённый."
     d2 = P2._decrutch("твои потуги жалки")
     assert "жалк" not in d2.lower() and not P2._CRUTCH_RE.search(d2), d2
     ok("filters: костыль-прилагательное срезано, сказуемое заменено без остатка")
@@ -327,6 +328,50 @@ try:
 except Exception as e:
     fail("prompts", f"{type(e).__name__}: {e}")
 
+print("== 4d. сцена: короткий ответ переспрашивается один раз ==")
+try:
+    import core.llm as _llm
+    import core.personality as _P
+
+    _orig_chat = _llm.chat
+    _calls = []
+
+    def _scripted(responses):
+        def _fake(*a, **k):
+            _calls.append(1)
+            return responses[min(len(_calls) - 1, len(responses) - 1)]
+        return _fake
+
+    try:
+        _llm.chat = _scripted([
+            "Меню",
+            "МЕНЮ: открыт список оболочек, в центре манекен, внизу кнопка.",
+        ])
+        _calls.clear()
+        _d = _P._describe_scene("x")
+        assert len(_calls) == 2, _calls
+        assert _d and len(_d.split()) >= 4, _d
+        ok("сцена: одно слово -> переспрос -> описание")
+
+        _llm.chat = _scripted(["СМЕРТЬ", "СМЕРТЬ"])
+        _calls.clear()
+        _d = _P._describe_scene("x")
+        assert len(_calls) == 2, _calls
+        assert _d == "СМЕРТЬ", _d
+        ok("сцена: дважды коротко -> берём как есть, без зацикливания")
+
+        _llm.chat = _scripted([
+            "МЕНЮ: открыт экран арсенала, слева список, в центре манекен.",
+        ])
+        _calls.clear()
+        _P._describe_scene("x")
+        assert len(_calls) == 1, _calls
+        ok("сцена: нормальное описание -> без лишнего запроса")
+    finally:
+        _llm.chat = _orig_chat
+except Exception as e:
+    fail("scene_retry", f"{type(e).__name__}: {e}")
+
 print("== 5. core.memory / brain parsing ==")
 try:
     from core.memory import DialogueMemory
@@ -371,24 +416,43 @@ except Exception as e:
 print("== 6. overlay HTTP (локально, эфемерный порт) ==")
 try:
     import overlay_server as O
+
+    # Свой state-файл: тест не должен зависеть от того, что бот оставил в temp
+    # (и не должен портить его).
+    _state = os.path.join(ROOT, "temp", "_check_state.json")
+    _saved_state = O._STATE_PATH
+    O._STATE_PATH = _state
+    with open(_state, "w", encoding="utf-8") as f:
+        json.dump({"text": "проверка", "emotion": "calm", "speaking": False,
+                   "energy": 0.0, "chat": True, "timestamp": 0},
+                  f, ensure_ascii=False)
     srv = HTTPServer(("127.0.0.1", 0), O._Handler)
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}/state", timeout=5) as r:
-        data = json.loads(r.read().decode())
-        assert "text" in data and "emotion" in data
-        for k in ("speaking", "energy", "timestamp"):
-            assert k in data, f"в /state нет {k}"
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}/overlay", timeout=5) as r:
-        html = r.read().decode("utf-8")
-        assert "DURANDAL" in html and "emotion-badge" in html
-        for marker in ("TRANSMITTING // VOICE", 'class="cursor"',
-                       'id="status"', 'id="eq"'):
-            assert marker in html, f"нет {marker}"
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}/font", timeout=5) as r:
-        assert "font" in r.headers.get("Content-Type", ""), r.headers.get("Content-Type")
-        assert len(r.read()) > 1000, "шрифт подозрительно мал"
-    srv.shutdown()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/state", timeout=5) as r:
+            data = json.loads(r.read().decode())
+            assert "text" in data and "emotion" in data
+            for k in ("speaking", "energy", "timestamp", "chat"):
+                assert k in data, f"в /state нет {k}"
+            assert isinstance(data["chat"], bool), data["chat"]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/overlay", timeout=5) as r:
+            html = r.read().decode("utf-8")
+            assert "DURANDAL" in html and "emotion-badge" in html
+            for marker in ("TRANSMITTING // VOICE", 'class="cursor"',
+                           'id="status"', 'id="eq"', "LISTENING // SIGNAL",
+                           "chatEnabled"):
+                assert marker in html, f"нет {marker}"
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/font", timeout=5) as r:
+            assert "font" in r.headers.get("Content-Type", ""), r.headers.get("Content-Type")
+            assert len(r.read()) > 1000, "шрифт подозрительно мал"
+    finally:
+        srv.shutdown()
+        O._STATE_PATH = _saved_state
+        try:
+            os.remove(_state)
+        except OSError:
+            pass
     ok(f"overlay: /state + /overlay + /font отвечают (порт {port})")
     ok("overlay: терминал (печать/статус/эквалайзер) на месте")
 except Exception as e:
@@ -563,6 +627,51 @@ try:
                 pass
 except Exception as e:
     fail("tts_chain", f"{type(e).__name__}: {e}")
+
+print("== 6b3. TTS: после отказа RVC — пауза, а не таймаут на каждой фразе ==")
+try:
+    import wave as _wv2
+
+    import rvc_convert as _rvc
+    import voice.tts as _tts2
+
+    _wav = os.path.join(ROOT, "temp", "_check_rvc.wav")
+    with _wv2.open(_wav, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(24000)
+        w.writeframes(b"\x00\x00" * 2400)
+
+    _saved = (Config.USE_RVC, _tts2._rvc_blocked_until,
+              _tts2._to_24k, _tts2._apply_eq, _rvc.rvc_convert)
+    _calls = []
+
+    def _boom(*a, **k):
+        _calls.append(1)
+        raise RuntimeError("RVC daemon не отвечает")
+
+    try:
+        Config.USE_RVC = True
+        _tts2._rvc_blocked_until = 0.0
+        _tts2._to_24k = lambda p: p
+        _tts2._apply_eq = lambda p: p
+        _rvc.rvc_convert = _boom
+
+        out1, conv1 = _tts2._post_process(_wav, 1)
+        out2, conv2 = _tts2._post_process(_wav, 1)
+        assert out1 and out2, (out1, out2)
+        assert conv1 is False and conv2 is False, (conv1, conv2)
+        assert len(_calls) == 1, f"демон дёрнули {len(_calls)} раз(а) вместо 1"
+        ok("tts: отказ RVC -> пауза, следующая фраза не ждёт таймаут")
+    finally:
+        (Config.USE_RVC, _tts2._rvc_blocked_until,
+         _tts2._to_24k, _tts2._apply_eq, _rvc.rvc_convert) = _saved
+        try:
+            os.remove(_wav)
+        except OSError:
+            pass
+except Exception as e:
+    fail("rvc_cooldown", f"{type(e).__name__}: {e}")
 
 print("== 6c. screen_capture: детектор смены кадра (dhash) ==")
 try:

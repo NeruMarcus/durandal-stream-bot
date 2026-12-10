@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<title>DURANDAL // OVERLAY</title>
 <style>
 /* JetBrains Mono — SIL OFL 1.1, локально: кириллица + офлайн. */
 @font-face{
@@ -137,7 +138,7 @@ body{
 
 <script>
 let target='',shown=0,seq=0,speaking=false,typing=false,energy=0,level=0;
-let explicitStatus=null;
+let explicitStatus=null,chatEnabled=false;
 function pad(n,w){return String(n).padStart(w,'0')}
 
 const elText=document.getElementById('text');
@@ -156,7 +157,7 @@ for(let i=0;i<BARS;i++){const b=document.createElement('i');eq.appendChild(b);ba
 function deriveStatus(){
   if(speaking) return 'TRANSMITTING // VOICE';
   if(typing) return 'RENDERING // TEXT';
-  if(!target) return 'LISTENING // CHAT';
+  if(!target) return chatEnabled ? 'LISTENING // CHAT' : 'LISTENING // SIGNAL';
   return 'STANDBY // ONLINE';
 }
 function refreshStatus(){elStatus.textContent=explicitStatus||deriveStatus();}
@@ -175,6 +176,7 @@ async function poll(){
       elEmotion.className='emotion-badge emotion-'+d.emotion;
     }
     speaking=!!d.speaking;
+    chatEnabled=!!d.chat;
     energy=(typeof d.energy==='number')?Math.max(0,Math.min(1,d.energy)):0;
     elLive.className='livedot'+(speaking?' on':'');
     explicitStatus=(d.status&&typeof d.status==='string'&&d.status.trim())

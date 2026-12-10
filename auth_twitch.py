@@ -65,6 +65,12 @@ async def _open_when_ready() -> None:
         logger.warning(f"Адаптер не поднялся. Открой вручную: {AUTH_URL}")
 
 
+async def _ignore_message(user: str, text: str) -> None:
+    """В режиме авторизации сообщения не обрабатываем, но колбэк обязан быть
+    async: twitch/chat делает `await self._callback(...)`."""
+    return None
+
+
 async def main() -> None:
     if await _port_busy():
         logger.warning(
@@ -72,7 +78,7 @@ async def main() -> None:
             "Закрой старое окно и повтори."
         )
         return
-    bot = DurandalBot(lambda user, text: None)
+    bot = DurandalBot(_ignore_message)
     logger.info(f"Если браузер не открылся: {AUTH_URL}")
     opener = asyncio.create_task(_open_when_ready())
     try:

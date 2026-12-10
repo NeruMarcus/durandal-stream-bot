@@ -43,6 +43,11 @@ def _find_rvc_env():
     return str(local) if local.exists() else None
 
 
+def available() -> bool:
+    """Есть ли движок и его окружение — без запуска демона."""
+    return bool(_find_rvc_env() and _find_webui())
+
+
 def _get_model():
     _, weights_dir = _find_weights_dir()
     if weights_dir is None:

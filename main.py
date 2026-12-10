@@ -80,6 +80,8 @@ _current_overlay = {"text": "", "emotion": "neutral", "status": ""}
 # читает словарь, _atomic_write тоже берёт лок).
 _state_lock = threading.RLock()
 _speaking = False
+# Есть ли чат Twitch: оверлей иначе пишет «LISTENING // CHAT» даже в офлайне.
+_CHAT_ACTIVE = False
 
 
 def _atomic_write(data: str):
@@ -109,6 +111,8 @@ def _state_json(speaking: bool, energy: float, status: str | None = None) -> str
             "emotion": _current_overlay["emotion"],
             "speaking": speaking,
             "energy": round(energy, 3),
+            # Есть ли чат: оверлей не должен обещать LISTENING // CHAT в офлайне.
+            "chat": _CHAT_ACTIVE,
             # Пустой status — оверлей выводит свой (TRANSMITTING/RENDERING/...).
             "status": _current_overlay["status"] if status is None else status,
             "timestamp": time.time(),
@@ -505,19 +509,70 @@ def _twitch_config_ok() -> bool:
     )
 
 
+def _config_problems() -> list[str]:
+    """Что в конфиге заведомо не сработает — одной строкой в лог на старте,
+    чтобы не искать причину по циклу «реплика заготовкой»."""
+    problems = []
+    if Config.LLM_PROVIDER not in ("ollama", "gigachat"):
+        problems.append(
+            f"LLM_PROVIDER={Config.LLM_PROVIDER!r} неизвестен — будет использован ollama"
+        )
+    if Config.LLM_PROVIDER == "gigachat":
+        if not Config.GIGACHAT_AUTH_KEY:
+            problems.append("GIGACHAT_AUTH_KEY пуст — комментарии уйдут в заготовки")
+        if not os.path.exists(Config.GIGACHAT_CA_BUNDLE):
+            problems.append(
+                "нет сертификатов Минцифры (assets/certs) — GigaChat ответит SSL-ошибкой"
+            )
+    if Config.USE_RVC:
+        import rvc_convert
+
+        if not rvc_convert.available():
+            problems.append(
+                "USE_RVC=true, но rvc_env/движок не найдены — голос будет без тембра"
+            )
+    return problems
+
+
+def _log_startup(use_twitch: bool) -> None:
+    """Сводка эффективных настроек: стример видит, что реально запущено."""
+    voices = [v.strip() for v in Config.TTS_VOICES.split(",") if v.strip()]
+    first = voices[0].split(":")[0] if voices else "—"
+    logger.info(
+        f"LLM: {Config.llm_label(vision=True)} (кадр) / {Config.llm_label()} (чат)"
+    )
+    logger.info(
+        f"Голос: {'RVC ' + Config.RVC_DEVICE if Config.USE_RVC else 'без RVC'}, "
+        f"{first} +{max(0, len(voices) - 1)} резерв"
+    )
+    logger.info(
+        f"Кадр: монитор {Config.MONITOR_INDEX}, каждые {Config.COMMENT_INTERVAL}с; "
+        f"Twitch: {'вкл' if use_twitch else 'выкл'}"
+    )
+    for problem in _config_problems():
+        logger.error(f"Конфиг: {problem}")
+
+
 async def main():
+    global _CHAT_ACTIVE
+
     from overlay_server import main as overlay_main
 
     _prune_startup()
 
-    # Маркер сессии: в bot.log нет даты, а дописывают несколько запусков
-    # подряд — границу ищем по этой строке, а не по warmup.
+    # Маркер сессии: дописывают несколько запусков подряд, границу ищем по
+    # этой строке (в метке теперь есть дата, но маркер читается глазами).
     import datetime
     logger.info(
         "=== запуск "
         f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S} "
         f"(RVC {'выкл' if not Config.USE_RVC else Config.RVC_DEVICE}) ==="
     )
+
+    token_file = os.path.join(os.path.dirname(__file__), ".tio.tokens.json")
+    use_twitch = (bool(Config.TWITCH_TOKEN) or os.path.exists(token_file)) and _twitch_config_ok()
+    _CHAT_ACTIVE = use_twitch
+    _log_startup(use_twitch)
 
     if _overlay_port_busy():
         logger.warning(
@@ -548,8 +603,6 @@ async def main():
 
     tasks = [asyncio.create_task(_vision_loop())]
 
-    token_file = os.path.join(os.path.dirname(__file__), ".tio.tokens.json")
-    use_twitch = (bool(Config.TWITCH_TOKEN) or os.path.exists(token_file)) and _twitch_config_ok()
     if use_twitch:
         tasks.append(asyncio.create_task(_twitch_loop()))
     else:

@@ -21,7 +21,9 @@ def _env_float(name: str, default: float) -> float:
 
 class Config:
     COMMENT_INTERVAL: int = _env_int("COMMENT_INTERVAL", 45)
-    MONITOR_INDEX: int = _env_int("MONITOR_INDEX", 1)
+    # 0 — основной монитор (нормальный дефолт: игра обычно на нём). На системах
+    # с несколькими мониторами индекс можно поднять.
+    MONITOR_INDEX: int = _env_int("MONITOR_INDEX", 0)
     # LLM: локальный Ollama (дефолт) или облако GigaChat — см. LLM_PROVIDER.
     # Ollama: без VPN, без лимитов, без интернета, но занимает VRAM.
     LLM_BASE_URL: str = os.getenv(

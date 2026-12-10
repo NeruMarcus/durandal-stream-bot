@@ -3,6 +3,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from config import Config
@@ -23,6 +24,11 @@ _FFMPEG = None
 # Устройство тоже: cpu/cuda дают разный тембр из одной фразы.
 _CACHE_DIR = _SELF_DIR / "temp" / "cache"
 _CACHE_MAX = 50
+
+# После отказа RVC не долбим мёртвый демон каждую фразу: иначе каждая реплика
+# ждёт два 40-секундных таймаута и только потом звучит без тембра.
+_RVC_RETRY_SEC = 120.0
+_rvc_blocked_until = 0.0
 
 
 def _cache_path(tag: str, f0: int) -> str:
@@ -156,8 +162,12 @@ def _post_process(raw: str, f0up_key: int = _DEFAULT_F0) -> tuple[str, bool]:
     rvc_out = None
     result = None
     converted = False
+    global _rvc_blocked_until
     try:
-        if Config.USE_RVC:
+        if Config.USE_RVC and time.monotonic() < _rvc_blocked_until:
+            logger.info("RVC на паузе после сбоя, голос без конверсии")
+            result = _apply_eq(src24)
+        elif Config.USE_RVC:
             import rvc_convert
             try:
                 rvc_out = rvc_convert.rvc_convert(
@@ -168,7 +178,11 @@ def _post_process(raw: str, f0up_key: int = _DEFAULT_F0) -> tuple[str, bool]:
                 converted = True
             except Exception as e:
                 # Лучше голос без тембра Дюрандаля, чем молчание в эфире.
-                logger.warning(f"RVC недоступен ({e}), голос без конверсии")
+                _rvc_blocked_until = time.monotonic() + _RVC_RETRY_SEC
+                logger.warning(
+                    f"RVC недоступен ({e}), голос без конверсии; "
+                    f"повтор через {_RVC_RETRY_SEC / 60:.0f} мин"
+                )
                 result = _apply_eq(src24)
             else:
                 result = _apply_eq(rvc_out)

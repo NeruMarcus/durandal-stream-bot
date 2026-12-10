@@ -176,7 +176,9 @@ _CRUTCH_RE = re.compile(
 # а если костыль всё же остался — вот тогда переспрос.
 _CRUTCH_STEM_SWAP = (
     (re.compile(r"\bжалк(\w*)", re.IGNORECASE), "убог"),
-    (re.compile(r"\bсмертн(\w*)", re.IGNORECASE), "бренн"),
+    # «смертный» -> «обречённый»: сохраняет презрение и согласуется по роду
+    # («смертная плоть» -> «обречённая плоть»), в отличие от «бренный».
+    (re.compile(r"\bсмертн(\w*)", re.IGNORECASE), "обречённ"),
     (re.compile(r"\bничтожн(\w*)", re.IGNORECASE), "мелочн"),
     (re.compile(r"\bхаотичн(\w*)", re.IGNORECASE), "беспорядочн"),
 )
@@ -251,7 +253,12 @@ _FAIL_RE = re.compile(
 
 
 def _describe_scene(b64: str) -> str | None:
-    """Стадия 1: кадр → сухое фактическое описание. Дорогая: энкодер кадра."""
+    """Стадия 1: кадр → сухое фактическое описание. Дорогая: энкодер кадра.
+
+    Модель периодически отвечает одним словом-типом («Меню», «СМЕРТЬ») — тогда
+    вторая стадия выдумывает фразу без привязки к кадру. Поэтому короткий ответ
+    переспрашиваем один раз (текстовый нажим дешевле потерянного кадра).
+    """
     from core.llm import LLMError, chat as llm_chat
 
     messages = [
@@ -265,27 +272,45 @@ def _describe_scene(b64: str) -> str | None:
         },
     ]
     started = time.time()
-    try:
-        text = llm_chat(
-            messages,
-            Config.LLM_MODEL,
-            120,
-            0.3,
-            timeout=90,
-            extra_options={"repeat_penalty": 1.25, "presence_penalty": 0.3},
-        )
-    except LLMError as e:
-        # Отдельно от пустого ответа: «сервер закрыт» и «не успела за 90с»
-        # раньше писались одинаковым «пусто» и не диагностировались.
-        logger.warning(
-            f"Vision сцена: LLM не ответила ({e}) за {time.time() - started:.0f}с, фолбэк"
-        )
-        return None
+    text = ""
+    for attempt in (1, 2):
+        try:
+            text = llm_chat(
+                messages,
+                Config.LLM_MODEL,
+                120,
+                0.3,
+                timeout=90,
+                extra_options={"repeat_penalty": 1.25, "presence_penalty": 0.3},
+            )
+        except LLMError as e:
+            # Отдельно от пустого ответа: «сервер закрыт» и «не успела за 90с»
+            # раньше писались одинаковым «пусто» и не диагностировались.
+            logger.warning(
+                f"Vision сцена: LLM не ответила ({e}) за {time.time() - started:.0f}с, фолбэк"
+            )
+            return None
+        if not text or not text.strip():
+            logger.warning("Vision сцена: пусто, дальше")
+            return None
+        text = text.strip()
+        # 4 слова — минимум, чтобы фраза могла зацепиться за деталь.
+        if attempt == 1 and len(text.split()) < 4:
+            logger.info(f"Vision сцена: слишком коротко ({text[:40]!r}), переспрос")
+            messages = messages + [
+                {"role": "assistant", "content": text},
+                {
+                    "role": "user",
+                    "content": (
+                        "Слишком коротко. Опиши, что конкретно видно на кадре: "
+                        "минимум три детали (надписи, предметы, персонажи, интерфейс)."
+                    ),
+                },
+            ]
+            continue
+        break
     logger.info(f"Vision сцена: {time.time() - started:.1f}с")
-    if not text or not text.strip():
-        logger.warning("Vision сцена: пусто, дальше")
-        return None
-    return text.strip()
+    return text
 
 
 def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | object:
