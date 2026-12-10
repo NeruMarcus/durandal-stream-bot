@@ -284,6 +284,8 @@ try:
     assert P2._NUMBER_RE.search("здоровье сто процентов")
     assert not P2._NUMBER_RE.search("остался 1 магазин")
     assert P2._FAIL_RE.search("мой милый друг")
+    assert P2._FAIL_RE.search("что за представление")
+    assert not P2._FAIL_RE.search("представление о долге")
     ok("filters: цифры HUD и чужие интонации ловятся, одиночные цифры целы")
 
     marker = "аудит зетта квикс маркер болото"
@@ -312,6 +314,8 @@ try:
     ok("prompts: три системных промпта на месте")
 
     assert "ТИП: описание" in _SCENE_SYSTEM
+    assert "Ответ из одного слова" in _SCENE_SYSTEM
+    ok("prompts: сцена требует описание, а не одно слово-тип")
     assert "emotion" in _PHRASE_SYSTEM and "emotion" in _CHAT_SYSTEM
     ok("prompts: формат ответа задан в сцене и обеих ролях")
 
@@ -343,6 +347,26 @@ except Exception as e:
         skip("brain", str(e))
     else:
         fail("brain", f"{type(e).__name__}: {e}")
+
+print("== 5b. brain: чат тоже чистит слова-костыли ==")
+try:
+    import asyncio as _asyncio
+
+    import core.llm as _llm
+    from core.brain import Brain as _Brain
+    from core.prompts import _CHAT_SYSTEM as _CS
+
+    _orig_chat = _llm.chat
+    _llm.chat = lambda *a, **k: "[mocking] Твоя игра — жалкое подобие тактики."
+    try:
+        _chat_text, _chat_emo = _asyncio.run(_Brain().generate(_CS, "Zed: тест"))
+    finally:
+        _llm.chat = _orig_chat
+    assert "жалк" not in _chat_text.lower(), _chat_text
+    assert _chat_emo == "mocking", _chat_emo
+    ok("brain: костыль вычищается и в чате, эмоция сохраняется")
+except Exception as e:
+    fail("brain_filters", f"{type(e).__name__}: {e}")
 
 print("== 6. overlay HTTP (локально, эфемерный порт) ==")
 try:
