@@ -271,7 +271,7 @@ Invoke-RestMethod 'https://id.twitch.tv/oauth2/validate' -Headers @{Authorizatio
 </details>
 
 <details>
-<summary><b>EDGE-TTS МОЛЧИТ: 403 НА HANDSHAKE ИЛИ NOAUDIORECIVED</b></summary>
+<summary><b>EDGE-TTS МОЛЧИТ: 403 НА HANDSHAKE ИЛИ NOAUDIORECEIVED</b></summary>
 
 Сначала обновить библиотеку — это лечит большинство случаев:
 ```powershell
@@ -279,7 +279,7 @@ venv\Scripts\python -m pip install -U edge-tts
 ```
 Две разные болезни:
 - **403 (HANDSHAKE)** — Microsoft режет IP, а не баг бота. Исправлено в версии 7.3.1.
-- **NoAudioReceived** — Соединение есть, но сервис не отдал ни звука. Отвал **по-голосно** — один голос молчит, а другой в той же сети жив (в один день может молчать `ru-RU-DmitryNeural`, в другой — `en-US-AndrewMultilingualNeural`). Мультиязычные голоса говорят по-русски, так что фолбэк тоже мужской.
+- **NoAudioReceived / ConnectionClosedBeforeAudio** — соединение есть, но сервис не отдал ни звука (в 7.4.x та же болезнь называется `ConnectionClosedBeforeAudio`, код 1006). Отвал **по-голосно** — один голос молчит, а другой в той же сети жив (в один день может молчать `ru-RU-DmitryNeural`, в другой — `en-US-AndrewMultilingualNeural`). Мультиязычные голоса говорят по-русски, так что фолбэк тоже мужской.
 
 Лечение уже интегрированно: `TTS_VOICES` — голоса по приоритету, бот пробует каждый пару раз и молча переходит к следующему (в логе: `edge-tts: <голос> недоступен, переключился на <другой>`). Женский резерв задаётся транспонированием, чтобы Дюрандаль не «поехал» по регистру: `ru-RU-SvetlanaNeural:-11` (октава вниз).
 

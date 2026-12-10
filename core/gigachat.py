@@ -18,15 +18,63 @@ import requests
 
 from config import Config
 from logger import logger
-from core.llm import LLMError, LLMUnavailable, LLMTimeout, LLMHTTPError
+from core.llm import (
+    LLMError,
+    LLMHTTPError,
+    LLMQuotaExceeded,
+    LLMTimeout,
+    LLMUnavailable,
+)
 
 _AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
 _API_BASE = "https://api.giga.chat/v1"
 _TOKEN_TTL = 30 * 60  # токен действителен 30 минут
 
+# 429 = квота кончилась. Долбить API каждые 45с бессмысленно: ставим vision
+# на паузу и работаем заготовками, пока лимит не обновится.
+_QUOTA_COOLDOWN = 30 * 60
+_quota_blocked_until = 0.0
+
 _token_lock = threading.Lock()
 _token: str | None = None
 _token_expires: float = 0.0
+
+_usage_lock = threading.Lock()
+_usage_day = ""
+_usage_total = 0
+
+
+def quota_blocked() -> float:
+    """Сколько секунд ещё действует пауза после 429 (0 — не заблокировано)."""
+    return max(0.0, _quota_blocked_until - time.monotonic())
+
+
+def _block_quota() -> None:
+    global _quota_blocked_until
+    _quota_blocked_until = time.monotonic() + _QUOTA_COOLDOWN
+    logger.error(
+        f"GigaChat: квота исчерпана (HTTP 429) — vision на паузе "
+        f"{_QUOTA_COOLDOWN // 60} мин, реплики пойдут заготовками"
+    )
+
+
+def _log_usage(vision: bool, model: str, usage: dict) -> None:
+    """Пишем расход токенов в лог: квота делится по моделям, и без этого
+    её остаток виден только в личном кабинете."""
+    global _usage_day, _usage_total
+    total = int(usage.get("total_tokens") or 0)
+    if total <= 0:
+        return
+    day = time.strftime("%Y-%m-%d")
+    with _usage_lock:
+        if day != _usage_day:
+            _usage_day, _usage_total = day, 0
+        _usage_total += total
+        today = _usage_total
+    logger.info(
+        f"GigaChat: {'кадр' if vision else 'фраза'} {total} токенов "
+        f"({model}), за сегодня {today}"
+    )
 
 
 def _ca_bundle() -> str | None:
@@ -36,11 +84,14 @@ def _ca_bundle() -> str | None:
 
 def _map_error(e: requests.RequestException) -> LLMError:
     if isinstance(e, requests.exceptions.Timeout):
-        return LLMTimeout(f"GigaChat таймаут")
+        return LLMTimeout("GigaChat таймаут")
     if isinstance(e, requests.exceptions.ConnectionError):
         return LLMUnavailable("GigaChat не доступен (сеть/VPN/сертификат)")
     if isinstance(e, requests.exceptions.HTTPError):
         code = e.response.status_code if e.response is not None else "?"
+        if code == 429:
+            _block_quota()
+            return LLMQuotaExceeded("квота исчерпана (HTTP 429)")
         return LLMHTTPError(f"GigaChat HTTP {code}")
     return LLMError(type(e).__name__)
 
@@ -149,10 +200,14 @@ def chat(
     """Ответ модели или None (модель ответила пустотой). Транспортные сбои —
     через LLMError, как в core.llm.chat. `model` не используется: у GigaChat
     текст идёт через GIGACHAT_MODEL, кадр — через GIGACHAT_VISION_MODEL."""
+    left = quota_blocked()
+    if left:
+        raise LLMQuotaExceeded(f"квота исчерпана, пауза ещё {left / 60:.0f} мин")
+    vision = _has_image(messages)
     giga_messages, file_ids = _to_gigachat(messages)
     body: dict = {
         # Картинка в сообщении => это vision-вызов, берём vision-модель.
-        "model": Config.GIGACHAT_VISION_MODEL if _has_image(messages) else Config.GIGACHAT_MODEL,
+        "model": Config.GIGACHAT_VISION_MODEL if vision else Config.GIGACHAT_MODEL,
         "messages": giga_messages,
         "stream": False,
         "temperature": temperature,
@@ -176,7 +231,9 @@ def chat(
     finally:
         for fid in file_ids:
             _delete_file(fid)
-    choices = r.json().get("choices") or []
+    data = r.json()
+    _log_usage(vision, body["model"], data.get("usage") or {})
+    choices = data.get("choices") or []
     content = (choices[0].get("message") or {}).get("content") if choices else None
     if not content or not content.strip():
         return None
@@ -184,7 +241,10 @@ def chat(
 
 
 def health(timeout: float = 2.0) -> bool:
-    """Ключ и сеть живы (дёшево: токен кэшируется на 30 мин)."""
+    """Ключ и сеть живы (дёшево: токен кэшируется на 30 мин). Во время паузы
+    после 429 — False, чтобы цикл не ждал сеть и сразу шёл в заготовку."""
+    if quota_blocked():
+        return False
     try:
         _get_token()
         return True

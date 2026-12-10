@@ -199,6 +199,47 @@ try:
 except Exception as e:
     fail("llm", f"{type(e).__name__}: {e}")
 
+print("== 3c. GigaChat: 429 -> пауза, учёт токенов ==")
+try:
+    import requests as _rq
+
+    from core import gigachat as G
+    from core.llm import LLMQuotaExceeded
+
+    _saved_quota = G._quota_blocked_until
+    G._quota_blocked_until = 0.0
+    try:
+        class _Resp:
+            status_code = 429
+
+        class _HTTP429(_rq.exceptions.HTTPError):
+            def __init__(self):
+                super().__init__("429")
+                self.response = _Resp()
+
+        err = G._map_error(_HTTP429())
+        assert isinstance(err, LLMQuotaExceeded), type(err)
+        assert G.quota_blocked() > 0
+        assert G.health() is False
+        try:
+            G.chat([{"role": "user", "content": "x"}], "m", 5, 0.5)
+            fail("gigachat: 429", "chat не бросил исключение")
+        except LLMQuotaExceeded:
+            ok("gigachat: 429 -> пауза, health=False, в сеть не ходим")
+
+        G._usage_day = ""
+        G._usage_total = 0
+        G._log_usage(False, "GigaChat-2", {"total_tokens": 100})
+        G._log_usage(True, "GigaChat-2-Pro", {"total_tokens": 50})
+        assert G._usage_total == 150, G._usage_total
+        ok("gigachat: расход токенов суммируется за день")
+    finally:
+        G._quota_blocked_until = _saved_quota
+        G._usage_day = ""
+        G._usage_total = 0
+except Exception as e:
+    fail("gigachat_quota", f"{type(e).__name__}: {e}")
+
 print("== 4. personality + core.emotions (без сети) ==")
 try:
     import core.personality as P
@@ -288,6 +329,10 @@ try:
     assert P2._FAIL_RE.search("что за представление")
     assert not P2._FAIL_RE.search("представление о долге")
     ok("filters: цифры HUD и чужие интонации ловятся, одиночные цифры целы")
+
+    assert P2._is_russian("Дробовик Reload+ — твой выбор.")
+    assert not P2._is_russian("Chatting in your microcosmos while I watch you die?")
+    ok("filters: английская фраза распознаётся, латинские имена не мешают")
 
     marker = "аудит зетта квикс маркер болото"
     P2._remember(marker)
@@ -399,6 +444,7 @@ try:
 
     import core.llm as _llm
     from core.brain import Brain as _Brain
+    from core.prompts import _CHAT_FALLBACKS as _CF
     from core.prompts import _CHAT_SYSTEM as _CS
 
     _orig_chat = _llm.chat
@@ -410,6 +456,14 @@ try:
     assert "жалк" not in _chat_text.lower(), _chat_text
     assert _chat_emo == "mocking", _chat_emo
     ok("brain: костыль вычищается и в чате, эмоция сохраняется")
+
+    _llm.chat = lambda *a, **k: "[sarcastic] Chatting while I watch you die?"
+    try:
+        _en_text, _ = _asyncio.run(_Brain().generate(_CS, "Zed: тест"))
+    finally:
+        _llm.chat = _orig_chat
+    assert _en_text in _CF, _en_text
+    ok("brain: английский ответ -> русская заготовка")
 except Exception as e:
     fail("brain_filters", f"{type(e).__name__}: {e}")
 
@@ -441,7 +495,7 @@ try:
             assert "DURANDAL" in html and "emotion-badge" in html
             for marker in ("TRANSMITTING // VOICE", 'class="cursor"',
                            'id="status"', 'id="eq"', "LISTENING // SIGNAL",
-                           "chatEnabled"):
+                           "chatEnabled", "SIGNAL LOST"):
                 assert marker in html, f"нет {marker}"
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/font", timeout=5) as r:
             assert "font" in r.headers.get("Content-Type", ""), r.headers.get("Content-Type")

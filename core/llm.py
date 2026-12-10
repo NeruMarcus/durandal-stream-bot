@@ -24,6 +24,10 @@ class LLMHTTPError(LLMError):
     """Сервер ответил HTTP-ошибкой."""
 
 
+class LLMQuotaExceeded(LLMHTTPError):
+    """Квота или лимит запросов исчерпаны (HTTP 429)."""
+
+
 def _backend():
     if Config.LLM_PROVIDER == "gigachat":
         from core import gigachat

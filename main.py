@@ -317,11 +317,17 @@ async def _vision_loop():
         # если разрешено, поднимаем Ollama) до вызова зрения.
         from core.llm import ensure_server
         if not await asyncio.to_thread(ensure_server):
-            where = (
-                "GigaChat: проверь ключ и сеть"
-                if Config.LLM_PROVIDER == "gigachat"
-                else "включи OLLAMA_AUTOSTART или подними `ollama serve`"
-            )
+            if Config.LLM_PROVIDER == "gigachat":
+                from core import gigachat
+
+                left = gigachat.quota_blocked()
+                where = (
+                    f"квота исчерпана, пауза ещё {left / 60:.0f} мин"
+                    if left
+                    else "проверь ключ и сеть"
+                )
+            else:
+                where = "включи OLLAMA_AUTOSTART или подними `ollama serve`"
             logger.error(
                 f"Vision: {Config.llm_label(vision=True)} недоступна — "
                 f"комментарий заготовкой ({where})"

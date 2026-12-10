@@ -251,6 +251,18 @@ _FAIL_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Модель иногда отвечает по-английски (особенно если на кадре английские
+# надписи). Для русского стрима это брак: сравниваем долю кириллицы и латиницы,
+# имена и названия оружия латиницей при этом не мешают.
+_CYR_RE = re.compile(r"[А-Яа-яЁё]")
+_LAT_RE = re.compile(r"[A-Za-z]")
+
+
+def _is_russian(text: str) -> bool:
+    cyr = len(_CYR_RE.findall(text))
+    lat = len(_LAT_RE.findall(text))
+    return cyr >= lat or cyr >= 8
+
 
 def _describe_scene(b64: str) -> str | None:
     """Стадия 1: кадр → сухое фактическое описание. Дорогая: энкодер кадра.
@@ -395,6 +407,9 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
         trimmed = _capitalize_first(trimmed)
         logger.info(f"Vision: срезал зачин: {trimmed[:160]}")
         text = trimmed
+    if not _is_russian(text):
+        logger.info(f"Vision: фраза не по-русски, переспрос: {text[:160]}")
+        return _REJECT
     if _dedup(text):
         logger.info(f"LLM vision: {Config.llm_label(vision=True)}")
         return f"{tag} {text}".strip() if tag else text

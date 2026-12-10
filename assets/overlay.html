@@ -138,7 +138,7 @@ body{
 
 <script>
 let target='',shown=0,seq=0,speaking=false,typing=false,energy=0,level=0;
-let explicitStatus=null,chatEnabled=false;
+let explicitStatus=null,chatEnabled=false,lastStateAt=0,stale=false;
 function pad(n,w){return String(n).padStart(w,'0')}
 
 const elText=document.getElementById('text');
@@ -155,6 +155,7 @@ const BARS=48;
 for(let i=0;i<BARS;i++){const b=document.createElement('i');eq.appendChild(b);bars.push(b);}
 
 function deriveStatus(){
+  if(stale) return 'SIGNAL LOST // NO FEED';
   if(speaking) return 'TRANSMITTING // VOICE';
   if(typing) return 'RENDERING // TEXT';
   if(!target) return chatEnabled ? 'LISTENING // CHAT' : 'LISTENING // SIGNAL';
@@ -183,6 +184,7 @@ async function poll(){
       ? d.status.trim().toUpperCase().slice(0,40) : null;
     refreshStatus();
     if(d.timestamp){
+      lastStateAt=d.timestamp;
       const dt=new Date(d.timestamp*1000);
       elTs.textContent='SIGMA-17 // UESC // '+
         dt.toLocaleTimeString('ru-RU',{hour12:false});
@@ -232,6 +234,12 @@ requestAnimationFrame(render);
 
 setInterval(poll,120);
 poll();
+
+/* Бот пишет state минимум раз в цикл (~45с). Если молчит дольше 90с —
+   процесс упал: показываем SIGNAL LOST, а не застывшую реплику. */
+setInterval(function(){
+  stale=lastStateAt>0 && (Date.now()/1000-lastStateAt>90);
+},1000);
 </script>
 </body>
 </html>

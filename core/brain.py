@@ -5,7 +5,7 @@ import time
 from config import Config
 from core.emotions import parse_emotion
 from core.memory import DialogueMemory
-from core.personality import _decrutch
+from core.personality import _decrutch, _is_russian
 from core.prompts import _CHAT_FALLBACKS
 from logger import logger
 
@@ -47,6 +47,9 @@ class Brain:
         # Тот же вычищатель костылей, что у vision-фраз: «жалкое подобие» в
         # чате звучит так же фальшиво, как и в комментарии по кадру.
         clean = _decrutch(clean)
+        if not _is_russian(clean):
+            logger.warning(f"LLM chat: ответ не по-русски, заготовка: {clean[:80]}")
+            return random.choice(_CHAT_FALLBACKS), "neutral"
         self.memory.add_assistant(clean)
         logger.info(f"LLM chat: {Config.llm_label()}")
         return clean, emotion
