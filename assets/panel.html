@@ -139,9 +139,14 @@ pre.log{
 const $ = (id) => document.getElementById(id);
 let activeTab = 'dash';
 let lastPrompt = '';
+let currentPromptName = '';
 let online = false;
 let managed = false;
 let busy = false;
+
+function promptDirty() {
+  return currentPromptName !== '' && $('promptText').value !== lastPrompt;
+}
 
 async function api(path, opts) {
   const r = await fetch(path, opts || {cache: 'no-store'});
@@ -267,6 +272,7 @@ async function showPrompt() {
   try {
     const d = await api('/api/prompts');
     lastPrompt = d.files[name] || '';
+    currentPromptName = name;
     $('promptText').value = lastPrompt;
     $('saveResult').textContent = '';
   } catch (e) {
@@ -293,6 +299,7 @@ async function savePrompt() {
                                            : 'сохранено, применится при старте';
     }
     lastPrompt = content;
+    currentPromptName = name;
   } catch (e) {
     $('saveResult').textContent = 'ошибка: ' + e.message;
   } finally {
@@ -322,8 +329,21 @@ $('restartBtn').addEventListener('click', () => botAction('restart'));
 $('testText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendTest();
 });
-$('file').addEventListener('change', showPrompt);
+$('file').addEventListener('change', () => {
+  if (promptDirty() && !confirm('Несохранённые изменения будут потеряны. Продолжить?')) {
+    $('file').value = currentPromptName;
+    return;
+  }
+  showPrompt();
+});
 $('saveBtn').addEventListener('click', savePrompt);
+
+window.addEventListener('beforeunload', (e) => {
+  if (promptDirty()) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 
 pollStatus();
 setInterval(pollStatus, 2000);
