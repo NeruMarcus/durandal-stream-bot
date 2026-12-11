@@ -174,7 +174,9 @@ durandal-stream-bot/
 ├── docs/screenshots/# кадры оверлея для README
 ├── models/rvc_webui/# RVC-движок (код) + веса голоса Дюрандаля (в git, бэкап ~82 МБ)
 ├── twitch/chat.py   # EventSub-бот: кулдаун, фильтры, фоновые ответы
+├── tools/           # prepare_voice.py — подготовка референсов для клонирования
 ├── voice/           # tts.py (edge-tts → 24k → RVC → EQ), audiofx.py (речь + эмбиент)
+├── voice_samples/   # локальные референсы голоса (WAV в .gitignore)
 ├── temp/            # рантайм: overlay_state.json, TTS-фрагменты, cache/ (не коммитится)
 ├── auth_twitch.py   # разовый OAuth (`run.bat auth`)
 ├── check.py         # песочница без сети/токенов (фильтры фраз, overlay, Twitch-фейки)
