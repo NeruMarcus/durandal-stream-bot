@@ -83,11 +83,13 @@ class Config:
     # Первый — основной российский голос (родное произношение); конкретный
     # голос у Microsoft периодически «замолкает» (сервис отдаёт пустой ответ,
     # NoAudioReceived) — бот молча переходит к следующему.
-    # Мультиязычные голоса говорят по-русски, поэтому фолбэк тоже мужской.
+    # Второй — тоже родной русский (Svetlana), но женский: RVC транспонирует
+    # его на октаву вниз. Мультиязычные голоса — последний резерв: по-русски
+    # они говорят с лёгким акцентом и дают «кашу» после конверсии.
     TTS_VOICES: str = os.getenv(
         "TTS_VOICES",
-        "ru-RU-DmitryNeural,en-US-AndrewMultilingualNeural,"
-        "en-US-BrianMultilingualNeural",
+        "ru-RU-DmitryNeural,ru-RU-SvetlanaNeural:-11,"
+        "en-US-AndrewMultilingualNeural,en-US-BrianMultilingualNeural",
     )
 
     @classmethod
