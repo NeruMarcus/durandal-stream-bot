@@ -128,6 +128,34 @@ async def _edge_save(text: str, path: str, voice: str = _DEFAULT_VOICE):
     await asyncio.wait_for(tts.save(path), timeout=25)
 
 
+async def probe_primary_voice() -> None:
+    """Проверить основной голос на старте: если молчит — сразу на паузу.
+
+    Иначе первая фраза платит два таймаута до фолбэка, хотя голос мёртв уже
+    неделю (Dmitry у Microsoft отваливается целиком, а не per-request).
+    """
+    voice, _ = _VOICES[0]
+    if not _voice_ready(voice):
+        return
+    path = str(_SELF_DIR / "temp" / "_voice_probe.mp3")
+    try:
+        await asyncio.wait_for(
+            _edge_save("Проверка голоса.", path, voice), timeout=20
+        )
+    except Exception as e:
+        _block_voice(voice)
+        logger.warning(
+            f"edge-tts: {voice} не ответил на старте ({type(e).__name__})"
+        )
+    else:
+        logger.info(f"edge-tts: {voice} на старте отвечает")
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def _to_24k(in_path: str) -> str:
     out = str(_SELF_DIR / "temp" / f"g24_{Path(in_path).stem}.wav")
     try:

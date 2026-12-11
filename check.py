@@ -860,6 +860,40 @@ try:
 except Exception as e:
     fail("prepare_voice", f"{type(e).__name__}: {e}")
 
+print("== 6b5. TTS: основной голос проверяется на старте ==")
+try:
+    import asyncio as _aio3
+
+    import voice.tts as _t3
+
+    _saved3 = (_t3._VOICES, dict(_t3._voice_blocked_until), _t3._edge_save)
+    _t3._VOICES = [("voice-a", 1), ("voice-b", 1)]
+    _t3._voice_blocked_until.clear()
+
+    async def _probe_fail(text, path, voice="x"):
+        raise RuntimeError("dead")
+
+    async def _probe_ok(text, path, voice="x"):
+        with open(path, "wb") as f:
+            f.write(b"x")
+
+    try:
+        _t3._edge_save = _probe_fail
+        _aio3.run(_t3.probe_primary_voice())
+        assert "voice-a" in _t3._voice_blocked_until
+        _t3._voice_blocked_until.clear()
+        _t3._edge_save = _probe_ok
+        _aio3.run(_t3.probe_primary_voice())
+        assert "voice-a" not in _t3._voice_blocked_until
+        assert not os.path.exists(str(_t3._SELF_DIR / "temp" / "_voice_probe.mp3"))
+        ok("tts: мёртвый основной голос блокируется на старте, живой — нет")
+    finally:
+        _t3._VOICES, _t3._edge_save = _saved3[0], _saved3[2]
+        _t3._voice_blocked_until.clear()
+        _t3._voice_blocked_until.update(_saved3[1])
+except Exception as e:
+    fail("voice_probe", f"{type(e).__name__}: {e}")
+
 print("== 6c. screen_capture: детектор смены кадра (dhash) ==")
 try:
     if not has_module("PIL"):

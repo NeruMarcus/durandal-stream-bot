@@ -509,6 +509,16 @@ def _warmup_llm():
         logger.warning(f"LLM warmup {label}: {e}")
 
 
+async def _probe_voice() -> None:
+    """Проверка основного голоса параллельно с прогревом LLM."""
+    from voice.tts import probe_primary_voice
+
+    try:
+        await asyncio.wait_for(probe_primary_voice(), timeout=25)
+    except Exception as e:
+        logger.warning(f"Голос на старте: {type(e).__name__}: {e}")
+
+
 # ── Main ────────────────────────────────────────────────────────────────────
 
 
@@ -625,7 +635,9 @@ async def main():
     # параллельный vision-запрос сериализуются в llama-server и первый
     # комментарий упирается в 60с таймаут. Warmup = загрузчик + гейт.
     logger.info("LLM warmup, ждём прогрев модели...")
+    voice_probe = asyncio.create_task(_probe_voice())
     await asyncio.to_thread(_warmup_llm)
+    await voice_probe
 
     tasks = [asyncio.create_task(_vision_loop()),
              asyncio.create_task(_command_loop())]
