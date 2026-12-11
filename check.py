@@ -378,6 +378,10 @@ try:
     assert "Рассуждение без конкретной детали" in _PHRASE_SYSTEM
     assert "Не добавляй капитана" in _PHRASE_SYSTEM
     ok("prompts: фраза требует деталь и не выдумывает сюжет")
+    assert "Escape will make me God" in _PHRASE_SYSTEM
+    assert "вынеси по нему приговор" in _PHRASE_SYSTEM
+    assert "Arachne" in _SCENE_SYSTEM and "NuCaloric" in _SCENE_SYSTEM
+    ok("prompts: лор 2026 и оценка действий раннера на месте")
     assert "emotion" in _PHRASE_SYSTEM and "emotion" in _CHAT_SYSTEM
     ok("prompts: формат ответа задан в сцене и обеих ролях")
 
