@@ -727,6 +727,38 @@ try:
 except Exception as e:
     fail("rvc_cooldown", f"{type(e).__name__}: {e}")
 
+print("== 6b4. prepare_voice: находит вступление перед речью ==")
+try:
+    import math as _math2
+    import struct as _struct2
+    import wave as _wave2
+
+    from tools.prepare_voice import speech_onset
+
+    _wav2 = os.path.join(ROOT, "temp", "_check_onset.wav")
+    _rate = 16000
+
+    def _tone(seconds):
+        n = int(_rate * seconds)
+        return _struct2.pack(
+            f"<{n}h", *[int(8000 * _math2.sin(2 * _math2.pi * 300 * i / _rate)) for i in range(n)]
+        )
+
+    with _wave2.open(_wav2, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(_rate)
+        # 0.5с «оповещение», 0.6с пауза, 1.0с «речь»
+        w.writeframes(_tone(0.5) + b"\x00\x00" * int(_rate * 0.6) + _tone(1.0))
+    try:
+        _onset, _total = speech_onset(_wav2)
+        assert _onset is not None and 1.0 <= _onset <= 1.3, _onset
+        ok(f"prepare_voice: вступление найдено ({_onset:.2f}с)")
+    finally:
+        os.remove(_wav2)
+except Exception as e:
+    fail("prepare_voice", f"{type(e).__name__}: {e}")
+
 print("== 6c. screen_capture: детектор смены кадра (dhash) ==")
 try:
     if not has_module("PIL"):

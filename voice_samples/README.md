@@ -20,13 +20,18 @@ WAV в репозиторий не попадают — они в `.gitignore` (
 Исходники MIDA (48 кГц, стерео) прогнать через скрипт:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\prepare_voice.ps1 `
-  -In "C:\Users\NeruMarcus\Documents\OpenCode\MIDA Unpack\Sound\sr_audio_01d7_ru" `
-  -Out voice_samples
+venv\Scripts\python tools\prepare_voice.py `
+  --in "C:\Users\NeruMarcus\Documents\OpenCode\MIDA Unpack\Sound\sr_audio_01d7_ru" `
+  --out voice_samples
 ```
 
-Скрипт делает моно/24 кГц, срезает тишину, выравнивает громкость и не трогает
-оригиналы. После — отобрать клипы на слух.
+Скрипт сам находит вступление (у MIDA это 2.0 или 4.0 с — звук оповещения и
+пауза), срезает его, делает моно/24 кГц, убирает тишину по краям и выравнивает
+громкость. Исходники не трогает. Если автоопределение ошиблось — `--skip 4`
+срежет ровно 4 секунды у всех файлов.
+
+Файлы, где голос не найден (музыка, эффекты), скрипт пропускает и пишет об этом.
+После — отобрать клипы на слух: **6–15 секунд**, 3–8 штук.
 
 ## Чего не делать
 
