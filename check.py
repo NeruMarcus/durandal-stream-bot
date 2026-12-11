@@ -586,6 +586,9 @@ try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port_p}/api/status", timeout=5) as r:
             d = json.loads(r.read().decode())
             assert "online" in d and "state" in d
+            assert "managed" in d and "pid" in d
+            assert P._pid_alive(os.getpid()) is True
+            assert P._pid_alive(0) is False
         with urllib.request.urlopen(f"http://127.0.0.1:{port_p}/api/prompts", timeout=5) as r:
             d = json.loads(r.read().decode())
             assert "scene.txt" in d["files"], d["files"].keys()
@@ -596,6 +599,8 @@ try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port_p}/", timeout=5) as r:
             html = r.read().decode("utf-8")
             assert "DURANDAL // CONTROL" in html and "promptText" in html
+            for marker in ("startBtn", "stopBtn", "restartBtn", "botAction"):
+                assert marker in html, f"нет {marker}"
     finally:
         srv_p.shutdown()
     ok(f"panel: статус, промпты, лог, HTML (порт {port_p})")

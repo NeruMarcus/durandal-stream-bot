@@ -1,13 +1,17 @@
 """Локальная панель управления Дюрандалем.
 
 Запуск: run.bat panel  ->  http://127.0.0.1:9740
-Только 127.0.0.1, без внешнего доступа. Бот должен быть запущен отдельно
-(run.bat): панель читает его state, шлёт тестовые фразы и правит промпты.
+Только 127.0.0.1, без внешнего доступа. Бота можно поднять кнопкой СТАРТ
+(панель запускает run_bot.py и запоминает PID) или отдельно через run.bat;
+внешний бот показывается как ONLINE · EXT и останавливается в консоли.
 """
 
 import json
 import os
 import socket
+import subprocess
+import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,6 +21,7 @@ from config import Config
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 _PROMPTS_DIR = os.path.join(_ROOT, "prompts")
+_PID_FILE = os.path.join(_ROOT, ".panel_bot.pid")
 _PROMPT_FILES = (
     "scene.txt",
     "phrase.txt",
@@ -39,6 +44,86 @@ def _bot_online() -> bool:
             return True
     except OSError:
         return False
+
+
+def _pid_alive(pid: int) -> bool:
+    """Жив ли процесс (tasklist, без psutil)."""
+    if pid <= 0:
+        return False
+    try:
+        out = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+            capture_output=True, text=True, timeout=5,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return str(pid) in out
+
+
+def _managed_pid() -> int | None:
+    """PID бота, запущенного этой панелью (если он ещё жив)."""
+    try:
+        with open(_PID_FILE, encoding="utf-8") as f:
+            pid = int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+    if _pid_alive(pid):
+        return pid
+    try:
+        os.remove(_PID_FILE)
+    except OSError:
+        pass
+    return None
+
+
+def _clear_pid() -> None:
+    try:
+        os.remove(_PID_FILE)
+    except OSError:
+        pass
+
+
+def _bot_start() -> tuple[int, dict]:
+    if _bot_online():
+        return 409, {"error": "бот уже запущен"}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    proc = subprocess.Popen(
+        [sys.executable, os.path.join(_ROOT, "run_bot.py")],
+        cwd=_ROOT, creationflags=flags,
+    )
+    with open(_PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(proc.pid))
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        if _bot_online():
+            return 200, {"started": True, "pid": proc.pid}
+        if proc.poll() is not None:
+            _clear_pid()
+            return 500, {"error": "бот завершился при старте — смотри bot.log"}
+        time.sleep(0.5)
+    return 500, {"error": "бот не поднял оверлей за 40с — смотри bot.log"}
+
+
+def _bot_stop() -> tuple[int, dict]:
+    pid = _managed_pid()
+    if pid is None:
+        if _bot_online():
+            return 409, {"error": "бот запущен вне панели — останови его в консоли"}
+        return 200, {"stopped": False, "reason": "уже остановлен"}
+    try:
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/T", "/F"],
+            capture_output=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        return 500, {"error": f"не удалось остановить: {e}"}
+    _clear_pid()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if not _bot_online():
+            return 200, {"stopped": True}
+        time.sleep(0.3)
+    return 500, {"error": "порт 9733 всё ещё занят"}
 
 
 def _bot_post(path: str, payload: dict, timeout: float = 5.0):
@@ -92,7 +177,13 @@ class _Handler(BaseHTTPRequestHandler):
                     state = json.load(f)
             except (OSError, ValueError):
                 pass
-            self._json({"online": _bot_online(), "state": state})
+            pid = _managed_pid()
+            self._json({
+                "online": _bot_online(),
+                "managed": pid is not None,
+                "pid": pid,
+                "state": state,
+            })
         elif path == "/api/log":
             query = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             try:
@@ -137,7 +228,20 @@ class _Handler(BaseHTTPRequestHandler):
             self._json({"error": "bad json"}, 400)
             return
 
-        if path == "/api/say":
+        if path == "/api/bot":
+            action = str(data.get("action") or "")
+            if action == "start":
+                status, resp = _bot_start()
+            elif action == "stop":
+                status, resp = _bot_stop()
+            elif action == "restart":
+                status, resp = _bot_stop()
+                if status == 200:
+                    status, resp = _bot_start()
+            else:
+                status, resp = 400, {"error": "action: start|stop|restart"}
+            self._json(resp, status)
+        elif path == "/api/say":
             text = str(data.get("text") or "").strip()
             if not text:
                 self._json({"error": "пустая фраза"}, 400)

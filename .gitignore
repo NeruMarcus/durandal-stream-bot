@@ -19,6 +19,7 @@ overlay_state.json
 bot.log*
 *.log
 .tio.tokens.json
+.panel_bot.pid
 # Референсы голоса: локальные вырезки из игры, не для публикации
 voice_samples/selected/
 

@@ -43,6 +43,7 @@ nav button{
 nav button.active{color:var(--green);border-color:var(--green)}
 main{padding:18px;max-width:1100px;margin:0 auto}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
 .card{background:var(--panel);border:1px solid var(--line);padding:10px 12px}
 .key{color:var(--red);font-size:11px;letter-spacing:.14em;margin-bottom:6px}
 .val{font-size:14px;word-break:break-word}
@@ -104,6 +105,12 @@ pre.log{
       <div class="card"><div class="key">CHAT</div><div class="val" id="chat">—</div></div>
       <div class="card"><div class="key">FRAME</div><div class="val" id="ts">—</div></div>
     </div>
+    <div class="controls">
+      <button class="action" id="startBtn">СТАРТ</button>
+      <button class="action" id="stopBtn">СТОП</button>
+      <button class="action" id="restartBtn">ПЕРЕЗАПУСК</button>
+      <span class="result" id="ctlResult"></span>
+    </div>
     <div class="phrase" id="phrase">—</div>
     <div class="test">
       <textarea id="testText" placeholder="Фраза для теста. Бот скажет её голосом Дюрандаля."></textarea>
@@ -132,6 +139,9 @@ pre.log{
 const $ = (id) => document.getElementById(id);
 let activeTab = 'dash';
 let lastPrompt = '';
+let online = false;
+let managed = false;
+let busy = false;
 
 async function api(path, opts) {
   const r = await fetch(path, opts || {cache: 'no-store'});
@@ -155,8 +165,10 @@ function setTab(name) {
 async function pollStatus() {
   try {
     const d = await api('/api/status');
-    $('conn').textContent = d.online ? 'ONLINE' : 'OFFLINE';
-    $('conn').classList.toggle('on', !!d.online);
+    online = !!d.online;
+    managed = !!d.managed;
+    $('conn').textContent = online ? (managed ? 'ONLINE · PANEL' : 'ONLINE · EXT') : 'OFFLINE';
+    $('conn').classList.toggle('on', online);
     const s = d.state || {};
     $('status').textContent = s.status || (s.speaking ? 'TRANSMITTING' : 'STANDBY');
     $('emotion').textContent = (s.emotion || '—').toUpperCase();
@@ -169,9 +181,47 @@ async function pollStatus() {
     } else {
       $('ts').textContent = '—';
     }
+    if (!busy) {
+      $('startBtn').disabled = online;
+      $('stopBtn').disabled = !(online && managed);
+      $('restartBtn').disabled = !(online && managed);
+      $('sayBtn').disabled = !online;
+    }
   } catch (e) {
+    online = false;
+    managed = false;
     $('conn').textContent = 'OFFLINE';
     $('conn').classList.remove('on');
+    if (!busy) {
+      $('startBtn').disabled = false;
+      $('stopBtn').disabled = true;
+      $('restartBtn').disabled = true;
+      $('sayBtn').disabled = true;
+    }
+  }
+}
+
+async function botAction(action) {
+  const labels = {start: 'запускаю...', stop: 'останавливаю...', restart: 'перезапускаю...'};
+  busy = true;
+  $('startBtn').disabled = true;
+  $('stopBtn').disabled = true;
+  $('restartBtn').disabled = true;
+  $('ctlResult').textContent = labels[action] || '...';
+  try {
+    const d = await api('/api/bot', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action}),
+    });
+    if (d.started) $('ctlResult').textContent = 'бот запущен';
+    else if (d.stopped) $('ctlResult').textContent = 'бот остановлен';
+    else $('ctlResult').textContent = d.reason || 'готово';
+  } catch (e) {
+    $('ctlResult').textContent = 'ошибка: ' + e.message;
+  } finally {
+    busy = false;
+    pollStatus();
   }
 }
 
@@ -266,6 +316,9 @@ for (const b of document.querySelectorAll('nav button')) {
   b.addEventListener('click', () => setTab(b.dataset.tab));
 }
 $('sayBtn').addEventListener('click', sendTest);
+$('startBtn').addEventListener('click', () => botAction('start'));
+$('stopBtn').addEventListener('click', () => botAction('stop'));
+$('restartBtn').addEventListener('click', () => botAction('restart'));
 $('testText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendTest();
 });
