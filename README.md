@@ -142,7 +142,22 @@ run.bat          # бот
 run.bat auth     # одноразовая авторизация Twitch (браузер откроется сам)
 run.bat check    # песочница: 90+ проверок без сети и токенов
 run.bat overlay  # только оверлей-сервер (предпросмотр дизайна)
+run.bat panel    # панель управления: http://127.0.0.1:9740
 ```
+
+### Панель управления
+
+```powershell
+run.bat panel    # http://127.0.0.1:9740
+```
+
+Локальный пульт (бот запускается отдельно через `run.bat`):
+
+- статус, эмоция, текущая реплика, «сказать тестовую фразу»;
+- редактор промптов — сохранение сразу перечитывает их в запущенном боте;
+- хвост `bot.log` и возраст последнего кадра.
+
+Слушает только `127.0.0.1`.
 
 ### 6. OBS
 
@@ -170,7 +185,8 @@ durandal-stream-bot/
 │   └── overlay.html                        # разметка + скрипт оверлея
 ├── core/            # LLM-слой: llm.py (фасад), ollama.py, gigachat.py,
 │                    #   personality.py (фильтры фраз), prompts.py (промпты и заготовки),
-│                    #   brain.py (чат + память), emotions.py (теги ru→en), memory.py
+│                    #   brain.py (чат + память), session.py (счётчики сессии),
+│                    #   emotions.py (теги ru→en), memory.py
 ├── docs/screenshots/# кадры оверлея для README
 ├── models/rvc_webui/# RVC-движок (код) + веса голоса Дюрандаля (в git, бэкап ~82 МБ)
 ├── prompts/         # промпты сцены/фразы/чата и банки заготовок (правятся без кода)
@@ -186,6 +202,8 @@ durandal-stream-bot/
 ├── main.py          # точка входа: vision + twitch циклы, warmup, статусы оверлея
 ├── Modelfile        # сборка durandal-gemma из gemma3:4b (для локального варианта)
 ├── overlay_server.py# HTTP-сервер: /overlay, /state, /font
+├── panel.py         # локальная панель управления: статус, тест фразы, промпты, лог
+├── run_bot.py       # супервизор запуска (бэкофф, защита от крэш-лупа)
 ├── requirements.txt / rvc_requirements.txt  # зависимости бота и RVC-движка
 ├── run.bat          # запуск: бот / auth / check / overlay
 ├── rvc_convert.py   # клиент демона: сериализация запросов, таймаут 40с, рестарты

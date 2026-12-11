@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DURANDAL // CONTROL</title>
+<style>
+@font-face{
+  font-family:'JetBrains Mono';font-style:normal;font-weight:400;
+  src:url('/font') format('truetype');font-display:swap;
+}
+:root{
+  --green:#befd00; --red:#ff4444; --dim:rgba(190,253,0,.5);
+  --bg:#0b0b0b; --panel:#111; --line:#222;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--green);
+  font-family:'JetBrains Mono',Consolas,'Lucida Console',monospace;
+  font-size:14px;min-height:100vh;
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:99;
+  background:repeating-linear-gradient(to bottom,transparent 0,rgba(0,0,0,.08) 1px,transparent 3px);
+  opacity:.6;
+}
+header{
+  background:var(--green);color:#000;height:46px;display:flex;align-items:center;
+  gap:12px;padding:0 16px;letter-spacing:.12em;font-size:14px;
+}
+.logo{width:28px;height:28px;position:relative;flex-shrink:0}
+.logo i{position:absolute;border:3px solid #000;border-radius:50%}
+.logo .a{inset:0}.logo .b{inset:6px;border-width:2px}
+.logo .c{left:50%;top:2px;bottom:2px;width:5px;transform:translateX(-50%);background:#000;border:0;border-radius:0}
+.title{font-weight:700;white-space:nowrap}
+.conn{margin-left:auto;font-size:12px;background:#000;color:var(--red);padding:2px 10px}
+.conn.on{color:var(--green)}
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{
+  background:none;border:0;color:var(--dim);font:inherit;letter-spacing:.12em;
+  padding:12px 18px;cursor:pointer;border-bottom:2px solid transparent;
+}
+nav button.active{color:var(--green);border-color:var(--green)}
+main{padding:18px;max-width:1100px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);padding:10px 12px}
+.key{color:var(--red);font-size:11px;letter-spacing:.14em;margin-bottom:6px}
+.val{font-size:14px;word-break:break-word}
+.phrase{
+  margin-top:12px;background:var(--panel);border:1px solid var(--line);
+  padding:14px;font-size:20px;line-height:1.35;min-height:72px;
+}
+.test{margin-top:12px;display:flex;gap:10px;align-items:flex-start}
+textarea{
+  flex:1;background:#0f0f0f;color:var(--green);border:1px solid var(--line);
+  font:inherit;padding:10px;resize:vertical;min-height:64px;outline:none;
+}
+textarea:focus{border-color:var(--green)}
+button.action{
+  background:var(--green);color:#000;border:0;font:inherit;font-weight:700;
+  letter-spacing:.1em;padding:10px 18px;cursor:pointer;white-space:nowrap;
+}
+button.action:hover{filter:brightness(1.1)}
+button.action:disabled{opacity:.4;cursor:default}
+.result{margin-top:8px;font-size:12px;color:var(--dim);min-height:16px}
+#promptText{width:100%;min-height:440px;margin-top:12px}
+.row{display:flex;gap:10px;align-items:center;margin-top:6px}
+select{
+  background:#0f0f0f;color:var(--green);border:1px solid var(--line);
+  font:inherit;padding:8px 10px;outline:none;
+}
+pre.log{
+  background:var(--panel);border:1px solid var(--line);padding:12px;
+  height:70vh;overflow:auto;font-size:12px;line-height:1.5;white-space:pre-wrap;
+}
+.hidden{display:none}
+.note{color:var(--dim);font-size:11px;margin-top:8px;line-height:1.5}
+@media(max-width:800px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .test{flex-direction:column}
+  button.action{width:100%}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><i class="a"></i><i class="b"></i><i class="c"></i></div>
+  <span class="title">// DURANDAL // CONTROL</span>
+  <span class="conn" id="conn">OFFLINE</span>
+</header>
+
+<nav>
+  <button class="active" data-tab="dash">ПУЛЬТ</button>
+  <button data-tab="prompts">ПРОМПТЫ</button>
+  <button data-tab="log">ЛОГ</button>
+</nav>
+
+<main>
+  <section id="dash">
+    <div class="grid">
+      <div class="card"><div class="key">STATUS</div><div class="val" id="status">—</div></div>
+      <div class="card"><div class="key">EMOTION</div><div class="val" id="emotion">—</div></div>
+      <div class="card"><div class="key">CHAT</div><div class="val" id="chat">—</div></div>
+      <div class="card"><div class="key">FRAME</div><div class="val" id="ts">—</div></div>
+    </div>
+    <div class="phrase" id="phrase">—</div>
+    <div class="test">
+      <textarea id="testText" placeholder="Фраза для теста. Бот скажет её голосом Дюрандаля."></textarea>
+      <button class="action" id="sayBtn">СКАЗАТЬ</button>
+    </div>
+    <div class="result" id="sayResult"></div>
+  </section>
+
+  <section id="prompts" class="hidden">
+    <div class="row">
+      <select id="file"></select>
+      <button class="action" id="saveBtn">СОХРАНИТЬ</button>
+      <span class="result" id="saveResult"></span>
+    </div>
+    <textarea id="promptText" spellcheck="false"></textarea>
+    <div class="note">Сохранение сразу перечитывает промпты в запущенном боте.
+      Если бот выключен — применится при следующем старте.</div>
+  </section>
+
+  <section id="log" class="hidden">
+    <pre class="log" id="logText">—</pre>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let activeTab = 'dash';
+let lastPrompt = '';
+
+async function api(path, opts) {
+  const r = await fetch(path, opts || {cache: 'no-store'});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+
+function setTab(name) {
+  activeTab = name;
+  for (const b of document.querySelectorAll('nav button')) {
+    b.classList.toggle('active', b.dataset.tab === name);
+  }
+  $('dash').classList.toggle('hidden', name !== 'dash');
+  $('prompts').classList.toggle('hidden', name !== 'prompts');
+  $('log').classList.toggle('hidden', name !== 'log');
+  if (name === 'prompts' && !$('file').options.length) loadPrompts();
+  if (name === 'log') pollLog();
+}
+
+async function pollStatus() {
+  try {
+    const d = await api('/api/status');
+    $('conn').textContent = d.online ? 'ONLINE' : 'OFFLINE';
+    $('conn').classList.toggle('on', !!d.online);
+    const s = d.state || {};
+    $('status').textContent = s.status || (s.speaking ? 'TRANSMITTING' : 'STANDBY');
+    $('emotion').textContent = (s.emotion || '—').toUpperCase();
+    $('chat').textContent = s.chat ? 'ВКЛ' : 'ВЫКЛ';
+    $('phrase').textContent = s.text || '—';
+    if (s.timestamp) {
+      const age = Math.max(0, Math.round(Date.now() / 1000 - s.timestamp));
+      $('ts').textContent = new Date(s.timestamp * 1000).toLocaleTimeString('ru-RU', {hour12: false})
+        + ' · ' + age + 'с назад';
+    } else {
+      $('ts').textContent = '—';
+    }
+  } catch (e) {
+    $('conn').textContent = 'OFFLINE';
+    $('conn').classList.remove('on');
+  }
+}
+
+async function sendTest() {
+  const text = $('testText').value.trim();
+  if (!text) return;
+  $('sayBtn').disabled = true;
+  $('sayResult').textContent = 'отправляю...';
+  try {
+    await api('/api/say', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text}),
+    });
+    $('sayResult').textContent = 'поставлено в очередь';
+    $('testText').value = '';
+  } catch (e) {
+    $('sayResult').textContent = 'ошибка: ' + e.message;
+  } finally {
+    $('sayBtn').disabled = false;
+  }
+}
+
+async function loadPrompts() {
+  try {
+    const d = await api('/api/prompts');
+    const sel = $('file');
+    sel.innerHTML = '';
+    for (const name of Object.keys(d.files)) {
+      const o = document.createElement('option');
+      o.value = name; o.textContent = name;
+      sel.appendChild(o);
+    }
+    showPrompt();
+  } catch (e) {
+    $('saveResult').textContent = 'ошибка: ' + e.message;
+  }
+}
+
+async function showPrompt() {
+  const name = $('file').value;
+  if (!name) return;
+  try {
+    const d = await api('/api/prompts');
+    lastPrompt = d.files[name] || '';
+    $('promptText').value = lastPrompt;
+    $('saveResult').textContent = '';
+  } catch (e) {
+    $('saveResult').textContent = 'ошибка: ' + e.message;
+  }
+}
+
+async function savePrompt() {
+  const name = $('file').value;
+  const content = $('promptText').value;
+  if (!name || !content.trim()) return;
+  $('saveBtn').disabled = true;
+  $('saveResult').textContent = 'сохраняю...';
+  try {
+    const d = await api('/api/prompts', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name, content}),
+    });
+    if (d.reloaded) {
+      $('saveResult').textContent = 'сохранено, бот перечитал';
+    } else {
+      $('saveResult').textContent = d.error ? ('сохранено, но бот не ответил: ' + d.error)
+                                           : 'сохранено, применится при старте';
+    }
+    lastPrompt = content;
+  } catch (e) {
+    $('saveResult').textContent = 'ошибка: ' + e.message;
+  } finally {
+    $('saveBtn').disabled = false;
+  }
+}
+
+async function pollLog() {
+  try {
+    const d = await api('/api/log?lines=300');
+    const el = $('logText');
+    const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 40;
+    el.textContent = d.text || '—';
+    if (stick) el.scrollTop = el.scrollHeight;
+  } catch (e) {
+    $('logText').textContent = 'лог недоступен: ' + e.message;
+  }
+}
+
+for (const b of document.querySelectorAll('nav button')) {
+  b.addEventListener('click', () => setTab(b.dataset.tab));
+}
+$('sayBtn').addEventListener('click', sendTest);
+$('testText').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendTest();
+});
+$('file').addEventListener('change', showPrompt);
+$('saveBtn').addEventListener('click', savePrompt);
+
+pollStatus();
+setInterval(pollStatus, 2000);
+setInterval(() => { if (activeTab === 'log') pollLog(); }, 2000);
+</script>
+</body>
+</html>

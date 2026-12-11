@@ -14,12 +14,9 @@ import threading
 import time
 
 from config import Config
+from core import prompts
 from core.emotions import EMOTION_OUT, parse_emotion
-from core.prompts import (
-    _PHRASE_SYSTEM,
-    _QUICK_FALLBACKS,
-    _SCENE_SYSTEM,
-)
+from core.session import SESSION
 from logger import logger
 
 _last_texts_lock = threading.Lock()
@@ -274,7 +271,7 @@ def _describe_scene(b64: str) -> str | None:
     from core.llm import LLMError, chat as llm_chat
 
     messages = [
-        {"role": "system", "content": _SCENE_SYSTEM},
+        {"role": "system", "content": prompts._SCENE_SYSTEM},
         {
             "role": "user",
             "content": [
@@ -333,12 +330,15 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
     from core.llm import LLMError, chat as llm_chat
 
     user_text = f"Описание кадра: {desc}\nДай строку [emotion] фраза."
+    facts = SESSION.prompt_line()
+    if facts:
+        user_text += "\n" + facts
     recent = _recent_texts(2)
     if recent:
         user_text += "\nНе повторяй прошлые реплики: " + " | ".join(recent)
 
     messages = [
-        {"role": "system", "content": _PHRASE_SYSTEM},
+        {"role": "system", "content": prompts._PHRASE_SYSTEM},
         {"role": "user", "content": user_text},
     ]
     started = time.time()
@@ -430,6 +430,7 @@ def _cloud_commentary(b64: str, temperature: float = 0.65) -> str | None | objec
     # Пишем целиком: обрезанный лог («панель управления с…») неотличим от
     # оборванной мысли модели и мешает сверять описание с экраном.
     logger.info(f"Vision сцена: {desc}")
+    SESSION.observe(desc)
     for i in range(2):
         result = _phrase_from_scene(desc, temperature=temperature + i * 0.15)
         if result is None:
@@ -454,7 +455,7 @@ def generate_fallback() -> tuple[str, str]:
 def _pick_fallback() -> tuple[str, str]:
     global _fallback_index, _fallback_shuffled
     if _fallback_shuffled is None:
-        _fallback_shuffled = _QUICK_FALLBACKS.copy()
+        _fallback_shuffled = prompts._QUICK_FALLBACKS.copy()
         random.shuffle(_fallback_shuffled)
     for _ in range(min(5, len(_fallback_shuffled))):
         text = _fallback_shuffled[_fallback_index]

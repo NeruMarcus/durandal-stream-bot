@@ -6,7 +6,7 @@ from config import Config
 from core.emotions import parse_emotion
 from core.memory import DialogueMemory
 from core.personality import _decrutch, _is_russian
-from core.prompts import _CHAT_FALLBACKS
+from core import prompts
 from logger import logger
 
 
@@ -38,9 +38,9 @@ class Brain:
             )
         except LLMError as e:
             logger.warning(f"LLM chat: {e}")
-            return random.choice(_CHAT_FALLBACKS), "neutral"
+            return random.choice(prompts._CHAT_FALLBACKS), "neutral"
         if not text:
-            return random.choice(_CHAT_FALLBACKS), "neutral"
+            return random.choice(prompts._CHAT_FALLBACKS), "neutral"
 
         self.memory.add_user(user)
         clean, emotion = parse_emotion(text)
@@ -49,7 +49,7 @@ class Brain:
         clean = _decrutch(clean)
         if not _is_russian(clean):
             logger.warning(f"LLM chat: ответ не по-русски, заготовка: {clean[:80]}")
-            return random.choice(_CHAT_FALLBACKS), "neutral"
+            return random.choice(prompts._CHAT_FALLBACKS), "neutral"
         self.memory.add_assistant(clean)
         logger.info(f"LLM chat: {Config.llm_label()}")
         return clean, emotion

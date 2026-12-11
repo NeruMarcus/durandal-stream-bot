@@ -49,3 +49,14 @@ _PHRASE_SYSTEM = _load_prompt("phrase.txt")
 _CHAT_SYSTEM = _load_prompt("chat.txt")
 _QUICK_FALLBACKS = _load_lines("fallbacks_vision.txt")
 _CHAT_FALLBACKS = _load_lines("fallbacks_chat.txt")
+
+
+def reload() -> None:
+    """Перечитать все промпты с диска (панель вызывает без рестарта бота)."""
+    global _SCENE_SYSTEM, _PHRASE_SYSTEM, _CHAT_SYSTEM
+    global _QUICK_FALLBACKS, _CHAT_FALLBACKS
+    _SCENE_SYSTEM = _load_prompt("scene.txt")
+    _PHRASE_SYSTEM = _load_prompt("phrase.txt")
+    _CHAT_SYSTEM = _load_prompt("chat.txt")
+    _QUICK_FALLBACKS = _load_lines("fallbacks_vision.txt")
+    _CHAT_FALLBACKS = _load_lines("fallbacks_chat.txt")

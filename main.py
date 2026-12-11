@@ -14,11 +14,11 @@ from concurrent.futures import ThreadPoolExecutor
 import imageio_ffmpeg
 
 from config import Config
+from core import prompts
 from core.personality import (
     generate_vision_commentary,
     generate_fallback,
 )
-from core.prompts import _CHAT_SYSTEM
 from core.brain import Brain
 from logger import logger
 
@@ -299,6 +299,26 @@ async def _speak(text: str) -> bool:
 # ── Vision commentary loop ──────────────────────────────────────────────────
 
 
+async def _command_loop():
+    """Команды панели: тестовая фраза. Очередь общая с vision/чатом через
+    _tts_lock, поэтому голос не накладывается."""
+    from overlay_server import command_queue
+    from core.emotions import parse_emotion
+
+    while True:
+        text = await asyncio.to_thread(command_queue.get)
+        try:
+            clean, emotion = parse_emotion(text)
+            if not clean:
+                continue
+            _save_overlay(clean, emotion)
+            await _speak(clean)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error(f"Команда панели: {type(e).__name__}: {e}")
+
+
 async def _vision_loop():
     global _VISION_EXEC
     loop = asyncio.get_running_loop()
@@ -394,7 +414,7 @@ async def _vision_loop():
 async def _on_chat(user: str, text: str):
     # Чтение мгновенно, видимая стадия — долгое думание LLM.
     _set_status("THINKING // LLM")
-    response, emotion = await _brain.generate(_CHAT_SYSTEM, f"{user}: {text}")
+    response, emotion = await _brain.generate(prompts._CHAT_SYSTEM, f"{user}: {text}")
     _save_overlay(response, emotion)
     await _speak(response)
 
@@ -607,7 +627,8 @@ async def main():
     logger.info("LLM warmup, ждём прогрев модели...")
     await asyncio.to_thread(_warmup_llm)
 
-    tasks = [asyncio.create_task(_vision_loop())]
+    tasks = [asyncio.create_task(_vision_loop()),
+             asyncio.create_task(_command_loop())]
 
     if use_twitch:
         tasks.append(asyncio.create_task(_twitch_loop()))

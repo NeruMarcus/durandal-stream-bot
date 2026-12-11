@@ -1,11 +1,15 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import json
 import os
+import queue
 import time
 
 from config import Config
+from logger import logger
 
 _STATE_PATH = Config.OVERLAY_STATE
+# Команды из панели (тестовая фраза): main забирает их в отдельной задаче.
+command_queue: queue.Queue[str] = queue.Queue(maxsize=8)
 # Локальный шрифт (SIL OFL): кириллица + офлайн, без CDN.
 _FONT_PATH = os.path.join(
     os.path.dirname(__file__), "assets", "fonts", "JetBrainsMono-Regular.ttf"
@@ -72,6 +76,58 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
         else:
             self.send_error(404)
+
+    def _json(self, payload: dict, status: int = 200) -> None:
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._json({"error": "bad length"}, 400)
+            return
+        if length > 64 * 1024:
+            self._json({"error": "too large"}, 413)
+            return
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self._json({"error": "bad json"}, 400)
+            return
+
+        if path == "/say":
+            text = str(data.get("text") or "").strip()
+            if not text:
+                self._json({"error": "empty text"}, 400)
+                return
+            try:
+                command_queue.put_nowait(text)
+            except queue.Full:
+                self._json({"error": "queue full"}, 429)
+                return
+            logger.info(f"Панель: тестовая фраза в очереди ({len(text)} симв.)")
+            self._json({"queued": True})
+        elif path == "/prompts/reload":
+            try:
+                from core import prompts
+
+                prompts.reload()
+            except Exception as e:
+                logger.error(f"prompts reload: {type(e).__name__}: {e}")
+                self._json({"error": str(e)}, 500)
+                return
+            logger.info("Панель: промпты перечитаны")
+            self._json({"reloaded": True})
+        else:
+            self._json({"error": "not found"}, 404)
 
     def log_message(self, *a):
         pass  # /state поллится 8 раз/сек — не спамим в stderr/bot.log

@@ -90,12 +90,13 @@ def has_module(name):
 
 print("== 1. Структура файлов ==")
 for p in [
-    "main.py", "run_bot.py", "config.py", "core/personality.py", "overlay_server.py",    "screen_capture.py", "rvc_convert.py", "rvc_daemon.py", "logger.py",
+    "main.py", "run_bot.py", "config.py", "core/personality.py", "overlay_server.py",
+    "panel.py", "assets/panel.html",    "screen_capture.py", "rvc_convert.py", "rvc_daemon.py", "logger.py",
     "run.bat", "requirements.txt", ".env.example", ".gitignore",
     "README.md", "LICENSE",
     "docs/screenshots/overlay_speaking.png", "docs/screenshots/overlay_idle.png",
     "core/brain.py", "core/emotions.py", "core/memory.py", "core/llm.py",
-    "core/ollama.py", "core/gigachat.py", "core/prompts.py", "Modelfile",
+    "core/ollama.py", "core/gigachat.py", "core/prompts.py", "core/session.py", "Modelfile",
     "prompts/scene.txt", "prompts/phrase.txt", "prompts/chat.txt",
     "prompts/fallbacks_vision.txt", "prompts/fallbacks_chat.txt",
     "twitch/chat.py", "voice/tts.py", "voice/audiofx.py",
@@ -418,6 +419,35 @@ try:
 except Exception as e:
     fail("scene_retry", f"{type(e).__name__}: {e}")
 
+print("== 4e. session: счётчики и факты для промпта ==")
+try:
+    from core.session import SessionMemory, scene_type
+
+    assert scene_type("МЕНЮ: список") == "menu"
+    assert scene_type("MENЮ: список") == "menu"
+    assert scene_type("ГАЙМПЛЕЙ: бежит") == "gameplay"
+    assert scene_type("СМЕРТЬ") == "death"
+    assert scene_type("ЗАГРУЗКА: полоса") == "loading"
+    assert scene_type("непонятно") == ""
+    ok("session: метки меню/геймплей/смерть/загрузка, включая латиницу")
+
+    m = SessionMemory()
+    m.observe("ГЕЙМПЛЕЙ: бежит")
+    m.observe("СМЕРТЬ: погиб")
+    m.observe("СМЕРТЬ: погиб")
+    assert m.deaths == 1, m.deaths
+    m.observe("ГЕЙМПЛЕЙ: снова")
+    m.observe("МЕНЮ: панель")
+    m.observe("МЕНЮ: панель")
+    assert m.menus == 1, m.menus
+    m.observe("МЕНЮ: эвакуация ждёт")
+    assert m.evacuations == 1, m.evacuations
+    line = m.prompt_line()
+    assert "смертей — 1" in line and "эвакуац" in line, line
+    ok("session: смерть не двоится, меню не двоится, факты в строке")
+except Exception as e:
+    fail("session", f"{type(e).__name__}: {e}")
+
 print("== 5. core.memory / brain parsing ==")
 try:
     from core.memory import DialogueMemory
@@ -515,6 +545,24 @@ try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/font", timeout=5) as r:
             assert "font" in r.headers.get("Content-Type", ""), r.headers.get("Content-Type")
             assert len(r.read()) > 1000, "шрифт подозрительно мал"
+
+        def _post(path, payload):
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}{path}",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return json.loads(r.read().decode())
+
+        while not O.command_queue.empty():
+            O.command_queue.get_nowait()
+        assert _post("/say", {"text": "тестовая фраза"}).get("queued")
+        assert O.command_queue.qsize() == 1
+        O.command_queue.get_nowait()
+        assert _post("/prompts/reload", {}).get("reloaded")
+        ok("overlay: /say + /prompts/reload (команды панели)")
     finally:
         srv.shutdown()
         O._STATE_PATH = _saved_state
@@ -526,6 +574,33 @@ try:
     ok("overlay: терминал (печать/статус/эквалайзер) на месте")
 except Exception as e:
     fail("overlay", f"{type(e).__name__}: {e}")
+
+print("== 6a. panel: API статуса, промптов, лога и HTML ==")
+try:
+    import panel as P
+
+    srv_p = HTTPServer(("127.0.0.1", 0), P._Handler)
+    port_p = srv_p.server_address[1]
+    threading.Thread(target=srv_p.serve_forever, daemon=True).start()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port_p}/api/status", timeout=5) as r:
+            d = json.loads(r.read().decode())
+            assert "online" in d and "state" in d
+        with urllib.request.urlopen(f"http://127.0.0.1:{port_p}/api/prompts", timeout=5) as r:
+            d = json.loads(r.read().decode())
+            assert "scene.txt" in d["files"], d["files"].keys()
+            assert "emotion" in d["files"]["phrase.txt"]
+            assert d["files"]["scene.txt"].strip()
+        with urllib.request.urlopen(f"http://127.0.0.1:{port_p}/api/log?lines=5", timeout=5) as r:
+            assert isinstance(json.loads(r.read().decode()).get("text"), str)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port_p}/", timeout=5) as r:
+            html = r.read().decode("utf-8")
+            assert "DURANDAL // CONTROL" in html and "promptText" in html
+    finally:
+        srv_p.shutdown()
+    ok(f"panel: статус, промпты, лог, HTML (порт {port_p})")
+except Exception as e:
+    fail("panel", f"{type(e).__name__}: {e}")
 
 print("== 6b. main._rms_envelope (из AST, без импорта main) ==")
 try:
