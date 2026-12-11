@@ -373,6 +373,11 @@ try:
     assert "ТИП: описание" in _SCENE_SYSTEM
     assert "Ответ из одного слова" in _SCENE_SYSTEM
     ok("prompts: сцена требует описание, а не одно слово-тип")
+    assert "не угадывай" in _SCENE_SYSTEM and "имя игрока" in _SCENE_SYSTEM
+    ok("prompts: сцена не угадывает названия и не путает ник с экипировкой")
+    assert "Рассуждение без конкретной детали" in _PHRASE_SYSTEM
+    assert "Не добавляй капитана" in _PHRASE_SYSTEM
+    ok("prompts: фраза требует деталь и не выдумывает сюжет")
     assert "emotion" in _PHRASE_SYSTEM and "emotion" in _CHAT_SYSTEM
     ok("prompts: формат ответа задан в сцене и обеих ролях")
 
