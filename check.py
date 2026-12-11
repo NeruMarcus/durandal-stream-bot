@@ -92,7 +92,7 @@ print("== 1. Структура файлов ==")
 for p in [
     "main.py", "run_bot.py", "config.py", "core/personality.py", "overlay_server.py",
     "panel.py", "assets/panel.html",    "screen_capture.py", "rvc_convert.py", "rvc_daemon.py", "logger.py",
-    "run.bat", "requirements.txt", ".env.example", ".gitignore",
+    "run.bat", "start.bat", "requirements.txt", ".env.example", ".gitignore",
     "README.md", "LICENSE",
     "docs/screenshots/overlay_speaking.png", "docs/screenshots/overlay_idle.png",
     "core/brain.py", "core/emotions.py", "core/memory.py", "core/llm.py",
