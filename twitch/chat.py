@@ -1,4 +1,5 @@
 import asyncio
+import os
 import time
 
 import twitchio
@@ -85,9 +86,20 @@ class DurandalBot(commands.AutoBot):
 
     async def setup_hook(self) -> None:
         token = _clean_token(Config.TWITCH_TOKEN)
+        token_file = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            ".tio.tokens.json",
+        )
         if not token:
+            if os.path.exists(token_file):
+                # AutoBot уже подхватил токены из файла — молчать не надо.
+                logger.info("TWITCH_TOKEN пуст — использую .tio.tokens.json")
+                return
             # Молчаливый return = EventSub потом «загадочно не встаёт».
-            logger.warning("TWITCH_TOKEN пуст — чат слушать нечего (см. run.bat auth)")
+            logger.warning(
+                "TWITCH_TOKEN пуст и нет .tio.tokens.json — "
+                "чат слушать нечего (см. run.bat auth)"
+            )
             return
         refresh = (Config.TWITCH_REFRESH_TOKEN or "").strip()
         try:
