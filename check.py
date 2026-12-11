@@ -383,6 +383,9 @@ try:
     assert "наёмник корпораций" in _PHRASE_SYSTEM
     assert "Arachne" in _SCENE_SYSTEM and "NuCaloric" in _SCENE_SYSTEM
     ok("prompts: лор 2026 и оценка действий раннера на месте")
+    assert "К раннеру обращайся «ты»" in _PHRASE_SYSTEM
+    assert "Не переноси детали прошлых реплик" in _PHRASE_SYSTEM
+    ok("prompts: фраза на «ты» и не тащит детали прошлого кадра")
     assert "не «восемь тысяч»" in _PHRASE_SYSTEM
     assert "указана цена" in _SCENE_SYSTEM
     ok("prompts: цены не называются словами — нет ложных отбраковок")
