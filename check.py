@@ -616,15 +616,18 @@ try:
     _quiet = _Path(ROOT) / "temp" / "_check_tts.wav"
     _write_quiet(str(_quiet))
     _saved = (_tts._VOICES, _tts._CACHE_DIR, _tts._edge_save, _tts._post_process)
+    _saved_blocks = dict(_tts._voice_blocked_until)
     _text_ok = "проверка цепочки голосов"
     _text_dead = "проверка полной тишины"
+    _text_skip = "фраза после отказа голоса"
     _created = [
         _Path(ROOT) / "temp" / f"tts_{_hashlib.md5(t.encode()).hexdigest()[:8]}.wav"
-        for t in (_text_ok, _text_dead)
+        for t in (_text_ok, _text_dead, _text_skip)
     ]
     try:
         _tts._VOICES = [("voice-a", 1), ("voice-b", 1)]
         _tts._CACHE_DIR = _cache
+        _tts._voice_blocked_until.clear()
         calls = []
 
         async def _fake_edge(text, path, voice="x"):
@@ -647,6 +650,12 @@ try:
         ok("tts: повтор фразы -> кэш, без edge-tts")
         _created.append(_Path(out2))
 
+        calls.clear()
+        out3 = _asyncio.run(_tts.text_to_speech(_text_skip))
+        assert calls == ["voice-b"], f"мёртвый голос не на паузе: {calls}"
+        ok("tts: мёртвый голос на паузе, следующая фраза без таймаутов")
+        _created.append(_Path(out3))
+
         _tts._VOICES = [("voice-a", 1)]
         calls.clear()
 
@@ -664,6 +673,8 @@ try:
     finally:
         (_tts._VOICES, _tts._CACHE_DIR,
          _tts._edge_save, _tts._post_process) = _saved
+        _tts._voice_blocked_until.clear()
+        _tts._voice_blocked_until.update(_saved_blocks)
         for p in _created + [_quiet]:
             try:
                 os.remove(p)

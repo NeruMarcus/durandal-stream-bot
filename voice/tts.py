@@ -95,6 +95,23 @@ def _parse_voices(raw: str) -> list[tuple[str, int]]:
 
 _VOICES = _parse_voices(Config.TTS_VOICES)
 
+# Голос, который только что стабильно молчал, не дёргаем на каждой фразе:
+# иначе каждая реплика ждёт два таймаута (по ~15с) до фолбэка.
+_VOICE_COOLDOWN_SEC = 600.0
+_voice_blocked_until: dict[str, float] = {}
+
+
+def _voice_ready(voice: str) -> bool:
+    return time.monotonic() >= _voice_blocked_until.get(voice, 0.0)
+
+
+def _block_voice(voice: str) -> None:
+    _voice_blocked_until[voice] = time.monotonic() + _VOICE_COOLDOWN_SEC
+    logger.warning(
+        f"edge-tts: {voice} стабильно молчит — пауза "
+        f"{_VOICE_COOLDOWN_SEC / 60:.0f} мин"
+    )
+
 
 def _get_ffmpeg():
     global _FFMPEG
@@ -229,7 +246,11 @@ async def text_to_speech(text: str) -> str:
             return hit
 
     last_err: Exception | None = None
-    for voice, f0 in _VOICES:
+    try_voices = [v for v in _VOICES if _voice_ready(v[0])]
+    if not try_voices:
+        # все на паузе — пробуем основной, чтобы не оставить эфир без звука
+        try_voices = _VOICES[:1]
+    for voice, f0 in try_voices:
         for attempt in range(1, _RETRIES_PER_VOICE + 1):
             try:
                 await _edge_save(text, raw, voice)
@@ -244,12 +265,20 @@ async def text_to_speech(text: str) -> str:
                 if attempt < _RETRIES_PER_VOICE:
                     await asyncio.sleep(2)
         if last_err is None:
+            if _voice_blocked_until.pop(voice, None) is not None:
+                logger.info(f"edge-tts: {voice} снова отвечает")
             if voice != _VOICES[0][0]:
-                logger.warning(
-                    f"edge-tts: {_VOICES[0][0]} недоступен, "
-                    f"переключился на {voice}"
-                )
+                if _voice_ready(_VOICES[0][0]):
+                    logger.warning(
+                        f"edge-tts: {_VOICES[0][0]} недоступен, "
+                        f"переключился на {voice}"
+                    )
+                else:
+                    logger.debug(
+                        f"edge-tts: {_VOICES[0][0]} на паузе, говорю {voice}"
+                    )
             break
+        _block_voice(voice)
     if last_err is not None:
         try:
             os.remove(raw)
