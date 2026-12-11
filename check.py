@@ -386,6 +386,10 @@ try:
     assert "К раннеру обращайся «ты»" in _PHRASE_SYSTEM
     assert "Не переноси детали прошлых реплик" in _PHRASE_SYSTEM
     ok("prompts: фраза на «ты» и не тащит детали прошлого кадра")
+    assert "Смертным" not in _PHRASE_SYSTEM, "пример нарушает собственный запрет"
+    assert "идиот" in _PHRASE_SYSTEM and "идиот" in _CHAT_SYSTEM
+    assert "статуя" in _PHRASE_SYSTEM
+    ok("prompts: пример не спорит с запретами, грубость и «статуя» закрыты")
     assert "не «восемь тысяч»" in _PHRASE_SYSTEM
     assert "указана цена" in _SCENE_SYSTEM
     ok("prompts: цены не называются словами — нет ложных отбраковок")
