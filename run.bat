@@ -31,12 +31,12 @@ echo   [ERROR] python not found in PATH.
 goto :end
 
 :run_venv
+if /i "%TARGET%"=="main.py" (
+  "%PYEXE%" "run_bot.py"
+  goto :end
+)
 "%PYEXE%" "%TARGET%"
-if not "%TARGET%"=="main.py" goto end
-echo.
-echo   [WARN] bot exited, restart in 5s... (Ctrl+C to stop)
-timeout /t 5 /nobreak >nul
-goto run_venv
+goto :end
 
 :end
 pause

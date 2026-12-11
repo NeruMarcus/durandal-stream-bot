@@ -90,13 +90,14 @@ def has_module(name):
 
 print("== 1. Структура файлов ==")
 for p in [
-    "main.py", "config.py", "core/personality.py", "overlay_server.py",
-    "screen_capture.py", "rvc_convert.py", "rvc_daemon.py", "logger.py",
+    "main.py", "run_bot.py", "config.py", "core/personality.py", "overlay_server.py",    "screen_capture.py", "rvc_convert.py", "rvc_daemon.py", "logger.py",
     "run.bat", "requirements.txt", ".env.example", ".gitignore",
     "README.md", "LICENSE",
     "docs/screenshots/overlay_speaking.png", "docs/screenshots/overlay_idle.png",
     "core/brain.py", "core/emotions.py", "core/memory.py", "core/llm.py",
     "core/ollama.py", "core/gigachat.py", "core/prompts.py", "Modelfile",
+    "prompts/scene.txt", "prompts/phrase.txt", "prompts/chat.txt",
+    "prompts/fallbacks_vision.txt", "prompts/fallbacks_chat.txt",
     "twitch/chat.py", "voice/tts.py", "voice/audiofx.py",
     "assets/overlay.html", "assets/fonts/JetBrainsMono-Regular.ttf",
     "assets/certs/russian_trusted_ca.pem",
@@ -466,6 +467,20 @@ try:
     ok("brain: английский ответ -> русская заготовка")
 except Exception as e:
     fail("brain_filters", f"{type(e).__name__}: {e}")
+
+print("== 5c. run_bot: бэкофф и защита от крэш-лупа ==")
+try:
+    from run_bot import after_exit
+
+    assert after_exit(5, 0) == (1, 5.0)
+    assert after_exit(5, 1) == (2, 15.0)
+    assert after_exit(5, 2) == (3, 30.0)
+    assert after_exit(5, 3) == (4, 60.0)
+    assert after_exit(5, 4)[1] is None
+    assert after_exit(120, 3) == (0, 5.0)
+    ok("run_bot: короткие падения -> бэкофф, длинная сессия -> сброс, 5 подряд -> стоп")
+except Exception as e:
+    fail("run_bot", f"{type(e).__name__}: {e}")
 
 print("== 6. overlay HTTP (локально, эфемерный порт) ==")
 try:

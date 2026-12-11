@@ -173,6 +173,7 @@ durandal-stream-bot/
 │                    #   brain.py (чат + память), emotions.py (теги ru→en), memory.py
 ├── docs/screenshots/# кадры оверлея для README
 ├── models/rvc_webui/# RVC-движок (код) + веса голоса Дюрандаля (в git, бэкап ~82 МБ)
+├── prompts/         # промпты сцены/фразы/чата и банки заготовок (правятся без кода)
 ├── twitch/chat.py   # EventSub-бот: кулдаун, фильтры, фоновые ответы
 ├── tools/           # prepare_voice.py — подготовка референсов для клонирования
 ├── voice/           # tts.py (edge-tts → 24k → RVC → EQ), audiofx.py (речь + эмбиент)
@@ -239,7 +240,7 @@ venv\Scripts\python -m edge_tts --text "тест" --write-media temp\test.mp3
 <details>
 <summary><b>КОНСОЛЬ БОТА САМА ЗАКРЫВАЕТСЯ</b></summary>
 
-Жёсткие падения пишутся в `crash.log` (faulthandler), а `run.bat` сам перезапускает `main.py` через 5с после выхода. Остановить — Ctrl+C на паузе.
+Жёсткие падения пишутся в `crash.log` (faulthandler), а `run.bat` перезапускает бота через `run_bot.py`: задержка растёт (5 / 15 / 30 / 60с), а после 5 быстрых падений подряд супервизор останавливается и просит смотреть `bot.log`/`crash.log` — без бесконечного крэш-лупа. Остановить — Ctrl+C.
 
 </details>
 
