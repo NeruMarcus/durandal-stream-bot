@@ -52,11 +52,20 @@ _CHAT_FALLBACKS = _load_lines("fallbacks_chat.txt")
 
 
 def reload() -> None:
-    """Перечитать все промпты с диска (панель вызывает без рестарта бота)."""
+    """Перечитать все промпты с диска (панель вызывает без рестарта бота).
+
+    Сначала читаем все файлы, потом подменяем: иначе битый второй файл
+    оставил бы бота с наполовину новыми промптами.
+    """
     global _SCENE_SYSTEM, _PHRASE_SYSTEM, _CHAT_SYSTEM
     global _QUICK_FALLBACKS, _CHAT_FALLBACKS
-    _SCENE_SYSTEM = _load_prompt("scene.txt")
-    _PHRASE_SYSTEM = _load_prompt("phrase.txt")
-    _CHAT_SYSTEM = _load_prompt("chat.txt")
-    _QUICK_FALLBACKS = _load_lines("fallbacks_vision.txt")
-    _CHAT_FALLBACKS = _load_lines("fallbacks_chat.txt")
+    scene = _load_prompt("scene.txt")
+    phrase = _load_prompt("phrase.txt")
+    chat = _load_prompt("chat.txt")
+    vision_fb = _load_lines("fallbacks_vision.txt")
+    chat_fb = _load_lines("fallbacks_chat.txt")
+    _SCENE_SYSTEM = scene
+    _PHRASE_SYSTEM = phrase
+    _CHAT_SYSTEM = chat
+    _QUICK_FALLBACKS = vision_fb
+    _CHAT_FALLBACKS = chat_fb

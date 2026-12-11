@@ -11,6 +11,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -22,6 +23,8 @@ from config import Config
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 _PROMPTS_DIR = os.path.join(_ROOT, "prompts")
 _PID_FILE = os.path.join(_ROOT, ".panel_bot.pid")
+# ThreadingHTTPServer: два быстрых клика СТАРТ иначе поднимут двух ботов.
+_bot_lock = threading.RLock()
 _PROMPT_FILES = (
     "scene.txt",
     "phrase.txt",
@@ -87,10 +90,13 @@ def _bot_start() -> tuple[int, dict]:
     if _bot_online():
         return 409, {"error": "бот уже запущен"}
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    proc = subprocess.Popen(
-        [sys.executable, os.path.join(_ROOT, "run_bot.py")],
-        cwd=_ROOT, creationflags=flags,
-    )
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, os.path.join(_ROOT, "run_bot.py")],
+            cwd=_ROOT, creationflags=flags,
+        )
+    except OSError as e:
+        return 500, {"error": f"не удалось запустить: {e}"}
     with open(_PID_FILE, "w", encoding="utf-8") as f:
         f.write(str(proc.pid))
     deadline = time.monotonic() + 40
@@ -101,6 +107,15 @@ def _bot_start() -> tuple[int, dict]:
             _clear_pid()
             return 500, {"error": "бот завершился при старте — смотри bot.log"}
         time.sleep(0.5)
+    # Не оставляем осиротевший процесс: таймаут = неудачный старт.
+    try:
+        subprocess.run(
+            ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+            capture_output=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+    _clear_pid()
     return 500, {"error": "бот не поднял оверлей за 40с — смотри bot.log"}
 
 
@@ -111,12 +126,15 @@ def _bot_stop() -> tuple[int, dict]:
             return 409, {"error": "бот запущен вне панели — останови его в консоли"}
         return 200, {"stopped": False, "reason": "уже остановлен"}
     try:
-        subprocess.run(
+        res = subprocess.run(
             ["taskkill", "/PID", str(pid), "/T", "/F"],
             capture_output=True, timeout=10,
         )
     except (OSError, subprocess.SubprocessError) as e:
         return 500, {"error": f"не удалось остановить: {e}"}
+    if res.returncode != 0 and _bot_online():
+        # PID-файл не трогаем: иначе бота уже не остановить из панели.
+        return 500, {"error": f"taskkill не сработал (код {res.returncode})"}
     _clear_pid()
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
@@ -230,16 +248,17 @@ class _Handler(BaseHTTPRequestHandler):
 
         if path == "/api/bot":
             action = str(data.get("action") or "")
-            if action == "start":
-                status, resp = _bot_start()
-            elif action == "stop":
-                status, resp = _bot_stop()
-            elif action == "restart":
-                status, resp = _bot_stop()
-                if status == 200:
+            with _bot_lock:
+                if action == "start":
                     status, resp = _bot_start()
-            else:
-                status, resp = 400, {"error": "action: start|stop|restart"}
+                elif action == "stop":
+                    status, resp = _bot_stop()
+                elif action == "restart":
+                    status, resp = _bot_stop()
+                    if status == 200:
+                        status, resp = _bot_start()
+                else:
+                    status, resp = 400, {"error": "action: start|stop|restart"}
             self._json(resp, status)
         elif path == "/api/say":
             text = str(data.get("text") or "").strip()
@@ -288,7 +307,11 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def main(host: str = "127.0.0.1", port: int = 9740) -> None:
-    httpd = ThreadingHTTPServer((host, port), _Handler)
+    try:
+        httpd = ThreadingHTTPServer((host, port), _Handler)
+    except OSError as e:
+        print(f"Panel: порт {port} занят ({e}) — панель уже запущена?")
+        return
     print(f"Panel: http://{host}:{port}/")
     httpd.serve_forever()
 

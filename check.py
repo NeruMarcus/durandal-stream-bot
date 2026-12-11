@@ -372,6 +372,28 @@ try:
     assert not set(_QUICK_FALLBACKS) & set(_CHAT_FALLBACKS)
     ok(f"prompts: заготовки раздельные ({len(_QUICK_FALLBACKS)} кадр / "
        f"{len(_CHAT_FALLBACKS)} чат)")
+
+    import core.prompts as _Pmod
+
+    _orig_load = _Pmod._load_prompt
+    _scene_before = _Pmod._SCENE_SYSTEM
+
+    def _bad_load(name):
+        if name == "phrase.txt":
+            raise RuntimeError("boom")
+        return "NEW"
+
+    _Pmod._load_prompt = _bad_load
+    try:
+        try:
+            _Pmod.reload()
+            fail("prompts: атомарный reload", "reload не упал на битом файле")
+        except RuntimeError:
+            pass
+        assert _Pmod._SCENE_SYSTEM == _scene_before
+        ok("prompts: reload не применяет половину файлов при ошибке")
+    finally:
+        _Pmod._load_prompt = _orig_load
 except Exception as e:
     fail("prompts", f"{type(e).__name__}: {e}")
 

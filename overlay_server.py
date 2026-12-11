@@ -137,7 +137,11 @@ def main(host: str = "127.0.0.1", port: int = 9733) -> None:
     """Запуск оверлей-сервера (используется и из main.py)."""
     # Threading: OBS + вкладки поллят /state параллельно, один медленный
     # /font не должен подвешивать опрос состояния.
-    httpd = ThreadingHTTPServer((host, port), _Handler)
+    try:
+        httpd = ThreadingHTTPServer((host, port), _Handler)
+    except OSError as e:
+        print(f"Overlay: порт {port} занят ({e}) — сервер уже запущен?")
+        return
     print(f"Overlay: http://{host}:{port}/overlay")
     httpd.serve_forever()
 
