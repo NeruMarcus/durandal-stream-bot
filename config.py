@@ -24,6 +24,10 @@ class Config:
     # 0 — основной монитор (нормальный дефолт: игра обычно на нём). На системах
     # с несколькими мониторами индекс можно поднять.
     MONITOR_INDEX: int = _env_int("MONITOR_INDEX", 0)
+    # Игра, которую комментируем: vision работает только когда её окно на
+    # переднем плане. Пустое значение — комментировать любой экран. Без этой
+    # проверки бот язвил про Discord и рабочий стол («фразы не про игру»).
+    GAME_WINDOW_TITLE: str = os.getenv("GAME_WINDOW_TITLE", "Marathon").strip()
     # LLM: локальный Ollama (дефолт) или облако GigaChat — см. LLM_PROVIDER.
     # Ollama: без VPN, без лимитов, без интернета, но занимает VRAM.
     LLM_BASE_URL: str = os.getenv(

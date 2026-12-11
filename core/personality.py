@@ -15,7 +15,7 @@ import time
 
 from config import Config
 from core import prompts
-from core.emotions import EMOTION_OUT, parse_emotion
+from core.emotions import EMOTION_OUT, TAG_PREFIX_RE, parse_emotion
 from core.session import SESSION
 from logger import logger
 
@@ -87,17 +87,17 @@ def _strip_detail_line(text: str) -> str:
     return cleaned or text.strip()
 
 
-# Тег эмоции стоит в самом начале («[mocking] …») и снимается только в конце —
-# в parse_emotion. Все фильтры ниже смотрят на начало фразы, поэтому тег
-# отделяем заранее: иначе обрывок надписи за тегом не ловится (реплика в эфире
-# начиналась с «Оружие2” - какое поэтичное название…»), и заглавная буква после
-# среза не возвращается.
-_TAG_PREFIX_RE = re.compile(r"^\s*\[([^\[\]]{1,30})\][\s:,-]*")
+# Тег эмоции стоит в самом начале и снимается только в конце — в parse_emotion.
+# Все фильтры ниже смотрят на начало фразы, поэтому тег отделяем заранее:
+# иначе обрывок надписи за тегом не ловится (реплика в эфире начиналась с
+# «Оружие2” - какое поэтичное название…»), и заглавная буква после среза не
+# возвращается. Регексп общий с parse_emotion: он понимает и «[sarcastic]»,
+# и «neutral» без скобок.
 
 
 def _capitalize_first(text: str) -> str:
     """Заглавная буква для первого слова, тег эмоции не считаем за начало."""
-    m = _TAG_PREFIX_RE.match(text)
+    m = TAG_PREFIX_RE.match(text)
     head = m.group(0) if m else ""
     body = text[len(head):]
     if body[:1].islower():
@@ -364,7 +364,7 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
     # Тег эмоции отделяем сразу — фильтры смотрят на начало фразы, а сам тег
     # вернём перед parse_emotion, чтобы интонация не потерялась.
     tag = ""
-    tag_match = _TAG_PREFIX_RE.match(text)
+    tag_match = TAG_PREFIX_RE.match(text)
     if tag_match:
         tag = text[: tag_match.end()].strip()
         text = text[tag_match.end():].strip()
@@ -444,6 +444,8 @@ def _cloud_commentary(b64: str, temperature: float = 0.65) -> str | None | objec
 _fallback_index = 0
 _fallback_shuffled: list[str] | None = None
 _fallback_lock = threading.Lock()
+# Заголовок окна, из-за которого vision уже сказал «пауза» (чтобы не спамить лог).
+_fg_skip_title: str | None = None
 
 
 def generate_fallback() -> tuple[str, str]:
@@ -475,7 +477,19 @@ def _pick_fallback() -> tuple[str, str]:
 
 def generate_vision_commentary() -> tuple[str, str] | None:
     """ None — кадр не изменился, LLM вызывать не надо (молчим до следующего цикла). """
-    from screen_capture import capture_screen, is_unchanged
+    from screen_capture import capture_screen, foreground_title, is_unchanged, title_matches
+
+    title = foreground_title()
+    if not title_matches(title, Config.GAME_WINDOW_TITLE):
+        # Сменилось окно — сообщаем один раз, а не каждые 45 секунд.
+        global _fg_skip_title
+        if title != _fg_skip_title:
+            logger.info(
+                f"Vision: на переднем плане не игра ({title or 'без заголовка'}), пауза"
+            )
+            _fg_skip_title = title
+        return None
+    _fg_skip_title = None
 
     path = capture_screen()
     try:

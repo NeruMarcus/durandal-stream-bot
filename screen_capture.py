@@ -6,6 +6,28 @@ from PIL import Image, ImageGrab
 from config import Config
 
 
+def foreground_title() -> str:
+    """Заголовок активного окна ("" — если win32 недоступен)."""
+    try:
+        import win32gui
+
+        return win32gui.GetWindowText(win32gui.GetForegroundWindow()) or ""
+    except Exception:
+        return ""
+
+
+def title_matches(title: str, wanted: str) -> bool:
+    """Игра на переднем плане? Пустой wanted/title — не блокируем кадр."""
+    if not wanted or not title:
+        return True
+    return wanted.lower() in title.lower()
+
+
+def game_is_foreground(wanted: str | None = None) -> bool:
+    wanted = (Config.GAME_WINDOW_TITLE if wanted is None else wanted) or ""
+    return title_matches(foreground_title(), wanted)
+
+
 def capture_screen() -> str:
     os.makedirs(Config.TEMP_DIR, exist_ok=True)
     fd, path = tempfile.mkstemp(suffix=".png", dir=Config.TEMP_DIR)

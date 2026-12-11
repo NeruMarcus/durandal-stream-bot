@@ -52,8 +52,14 @@ _RU2EN = {
     "злой смех": "angry",
 }
 
-_TAG_RE = re.compile(r"^\s*\[([^\[\]]{1,30})\][\s:,-]*")
 _TAG_INLINE_RE = re.compile(r"\[([^\[\]]{1,30})\]")
+# Тег эмоции в начале: в скобках или «голым» словом. GigaChat периодически
+# отдаёт «neutral Текст» без скобок — раньше это озвучивалось как «нейтрал».
+_BARE_TAG = "|".join(EMOTION_OUT)
+TAG_PREFIX_RE = re.compile(
+    rf"^\s*(?:\[([^\[\]]{{1,30}})\]|({_BARE_TAG}))\s*[:\-—,]*\s*",
+    re.IGNORECASE,
+)
 
 
 def _scrub_inline(m: re.Match) -> str:
@@ -86,12 +92,13 @@ def sanitize(text: str) -> str:
 def parse_emotion(text: str) -> tuple[str, str]:
     """(фраза без тега, английская эмоция из EMOTION_OUT).
 
-    Ведущий [тег] снимается всегда (известный — в эмоцию, чужой — в neutral).
-    Без скобок текст считается чистой фразой: «гнев: ...» больше не парсится.
+    Ведущий тег снимается всегда: и «[sarcastic]», и «neutral:» без скобок.
+    Неизвестный тег в скобках становится neutral. Обычная русская фраза,
+    начинающаяся со слова «Спокойно», тегом не считается.
     """
-    m = _TAG_RE.match(text)
+    m = TAG_PREFIX_RE.match(text)
     if m:
-        tag = m.group(1).strip().lower()
+        tag = (m.group(1) or m.group(2) or "").strip().lower()
         emotion = _RU2EN.get(tag, tag if tag in EMOTION_OUT else "neutral")
         rest = text[m.end():]
     else:

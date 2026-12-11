@@ -287,6 +287,14 @@ try:
     assert emo10 == "neutral" and t10 == "гнев: ты опять мимо", (t10, emo10)
     ok("emotions: тег без скобок — обычная фраза")
 
+    t11, emo11 = parse_emotion("neutral Ты опять мимо")
+    assert emo11 == "neutral" and t11 == "Ты опять мимо", (t11, emo11)
+    t12, emo12 = parse_emotion("SARCASTIC: Ты опять мимо")
+    assert emo12 == "sarcastic" and t12 == "Ты опять мимо", (t12, emo12)
+    t13, emo13 = parse_emotion("Спокойно, раннер")
+    assert "Спокойно" in t13 and emo13 == "neutral", (t13, emo13)
+    ok("emotions: голый английский тег снимается, русское слово — нет")
+
     seen = set()
     for _ in range(25):
         text, emotion = P.generate_fallback()
@@ -323,6 +331,7 @@ try:
     trimmed = P2._capitalize_first(P2._OPEN_DROP_RE.sub("", t).strip())
     assert trimmed == "Эти стереотипы?", trimmed
     assert P2._capitalize_first("[mocking] опять ты") == "[mocking] Опять ты"
+    assert P2._capitalize_first("neutral опять ты") == "neutral Опять ты"
     ok("filters: запрещённый зачин срезается, заглавная возвращается (тег цел)")
 
     assert P2._NUMBER_RE.search("здоровье сто процентов")
@@ -921,7 +930,20 @@ try:
 except Exception as e:
     fail("voice_probe", f"{type(e).__name__}: {e}")
 
-print("== 6c. screen_capture: детектор смены кадра (dhash) ==")
+print("== 6c. screen_capture: заголовок окна (комментируем только игру) ==")
+try:
+    import screen_capture as _sc_title
+
+    assert _sc_title.title_matches("Marathon", "Marathon")
+    assert _sc_title.title_matches("Marathon Beta", "marathon"), "регистр"
+    assert not _sc_title.title_matches("Discord", "Marathon"), "чужое окно"
+    assert _sc_title.title_matches("", "Marathon"), "нет заголовка — не блокируем"
+    assert _sc_title.title_matches("Discord", ""), "пустой фильтр — любой экран"
+    ok("foreground: игра на переднем плане vs чужое окно")
+except Exception as e:
+    fail("foreground", f"{type(e).__name__}: {e}")
+
+print("== 6d. screen_capture: детектор смены кадра (dhash) ==")
 try:
     if not has_module("PIL"):
         skip("dhash", "PIL не установлен в этом интерпретаторе")
