@@ -31,6 +31,9 @@ models/rvc_webui/assets/pretrained/
 models/rvc_webui/assets/pretrained_v2/
 models/rvc_webui/assets/rmvpe/rmvpe.pt
 models/rvc_webui/assets/uvr5_weights/
+# Артефакты обучения: признаки, чекпоинты, промежуточные веса.
+models/rvc_webui/logs/
+models/rvc_webui/assets/weights/v2_checkpoints/
 
 # OS
 Thumbs.db

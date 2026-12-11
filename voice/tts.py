@@ -37,10 +37,27 @@ def _cache_path(tag: str, f0: int) -> str:
     return str(_CACHE_DIR / f"tts_{tag}_{f0}{mode}{device}.wav")
 
 
+_RVC_MODEL_TAG = ""
+
+
+def _model_tag() -> str:
+    """Имя активной RVC-модели для ключа кэша: после e100 -> e200 старые
+    файлы не должны доигрывать прежний тембр."""
+    global _RVC_MODEL_TAG
+    if not _RVC_MODEL_TAG:
+        try:
+            import rvc_convert
+
+            _RVC_MODEL_TAG = rvc_convert._get_model() or "no-model"
+        except Exception:
+            _RVC_MODEL_TAG = "no-model"
+    return _RVC_MODEL_TAG
+
+
 def _cache_tag(text: str, voice: str) -> str:
-    """Ключ кэша: текст + голос. Без голоса смена TTS_VOICES тихо доигрывала бы
-    из кэша старое произношение (RVC выравнивает тембр, но не артикуляцию)."""
-    return hashlib.md5(f"{text}|{voice}".encode()).hexdigest()[:8]
+    """Ключ кэша: текст + голос + RVC-модель. Без голоса смена TTS_VOICES
+    тихо доигрывала бы из кэша старое произношение, без модели — старый тембр."""
+    return hashlib.md5(f"{text}|{voice}|{_model_tag()}".encode()).hexdigest()[:8]
 
 
 def _cache_hit(tag: str, f0: int) -> str | None:
