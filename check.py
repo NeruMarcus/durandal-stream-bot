@@ -130,11 +130,13 @@ try:
     assert Config.RVC_PROTECT == 0.33 and Config.RVC_RESAMPLE_SR == 24000
     assert Config.RVC_RMS_MIX_RATE == 0.33
     assert Config.TTS_RATE == "-20%", Config.TTS_RATE
+    assert Config.TTS_PAUSE == 0.45, Config.TTS_PAUSE
     assert isinstance(Config.OLLAMA_AUTOSTART, bool), Config.OLLAMA_AUTOSTART
     os.makedirs(Config.TEMP_DIR, exist_ok=True)
     ok("config: импорт + TEMP_DIR создаётся")
     ok("config: RVC-режим и параметры цепочки")
     ok("config: темп edge-tts -20% (TTS_RATE)")
+    ok("config: пауза между предложениями 0.45с (TTS_PAUSE)")
 except Exception as e:
     fail("config", str(e))
 
@@ -388,6 +390,9 @@ try:
     assert "К раннеру обращайся «ты»" in _PHRASE_SYSTEM
     assert "Не переноси детали прошлых реплик" in _PHRASE_SYSTEM
     ok("prompts: фраза на «ты» и не тащит детали прошлого кадра")
+    assert "2–3 короткими предложениями" in _PHRASE_SYSTEM
+    assert "философский вывод" in _PHRASE_SYSTEM
+    ok("prompts: 2–3 суждения с паузами под живую подачу")
     assert "Смертным" not in _PHRASE_SYSTEM, "пример нарушает собственный запрет"
     assert "идиот" in _PHRASE_SYSTEM and "идиот" in _CHAT_SYSTEM
     assert "статуя" in _PHRASE_SYSTEM
@@ -728,12 +733,15 @@ try:
     ok("cache_tag: детерминирован")
     import inspect
     from voice import tts as _tts
-    from voice.tts import _rate_param
+    from voice.tts import _rate_param, _split_sentences
     assert _rate_param("0%") == "+0%" and _rate_param("-25%") == "-25%"
     assert _rate_param("+10%") == "+10%"
+    assert _split_sentences("A. B? C!") == ["A.", "B?", "C!"]
+    assert _split_sentences("Одна фраза") == ["Одна фраза"]
     assert "Config.TTS_RATE" in inspect.getsource(_tts._edge_save)
     assert "Config.TTS_RATE" in inspect.getsource(_tts._cache_tag)
-    ok("tts: темп берётся из Config.TTS_RATE и входит в ключ кэша")
+    assert "loudnorm" in inspect.getsource(_tts._apply_eq)
+    ok("tts: темп из Config.TTS_RATE, паузы по предложениям, loudnorm")
 
     assert [v for v, _ in _parse_voices("one,two,three")] == ["one", "two", "three"]
     assert _parse_voices("ru-RU-SvetlanaNeural:-11") == [("ru-RU-SvetlanaNeural", -11)]

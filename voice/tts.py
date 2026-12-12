@@ -1,9 +1,11 @@
 import asyncio
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import time
+import wave
 from pathlib import Path
 
 from config import Config
@@ -58,7 +60,7 @@ def _cache_tag(text: str, voice: str) -> str:
     """Ключ кэша: текст + голос + RVC-модель + темп. Иначе смена TTS_VOICES,
     модели или TTS_RATE тихо доигрывала бы старый звук."""
     return hashlib.md5(
-        f"{text}|{voice}|{_model_tag()}|{Config.TTS_RATE}".encode()
+        f"{text}|{voice}|{_model_tag()}|{Config.TTS_RATE}|{Config.TTS_PAUSE}".encode()
     ).hexdigest()[:8]
 
 
@@ -153,6 +155,74 @@ async def _edge_save(text: str, path: str, voice: str = _DEFAULT_VOICE):
     await asyncio.wait_for(tts.save(path), timeout=25)
 
 
+_SENT_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+")
+
+
+def _split_sentences(text: str) -> list[str]:
+    """Режем на законченные суждения: пауза между ними звучит театральнее,
+    чем один непрерывный поток. Внутри предложения просодию не трогаем."""
+    parts = [p.strip() for p in _SENT_SPLIT_RE.split((text or "").strip()) if p.strip()]
+    return parts or [(text or "").strip()]
+
+
+def _concat_tts(segments: list[str], out_path: str, pause: float) -> None:
+    """MP3-сегменты -> один 24k WAV с тишиной между предложениями."""
+    wavs = []
+    try:
+        for i, seg in enumerate(segments):
+            wav = str(_SELF_DIR / "temp" / f"tts_seg_{os.getpid()}_{i}.wav")
+            r = subprocess.run(
+                [_get_ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
+                 "-i", seg, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", wav],
+                capture_output=True, check=False, timeout=60,
+            )
+            if r.returncode != 0 or not os.path.exists(wav):
+                raise RuntimeError(f"ffmpeg сегмента {i} не сработал")
+            wavs.append(wav)
+        params = None
+        frames = []
+        for w in wavs:
+            with wave.open(w, "rb") as src:
+                if params is None:
+                    params = src.getparams()
+                frames.append(src.readframes(src.getnframes()))
+        silence = b"\x00\x00" * int(max(0.0, pause) * params.framerate) * params.nchannels
+        with wave.open(out_path, "wb") as dst:
+            dst.setparams(params)
+            for i, frame in enumerate(frames):
+                dst.writeframes(frame)
+                if i < len(frames) - 1 and pause > 0:
+                    dst.writeframes(silence)
+    finally:
+        for w in wavs:
+            try:
+                os.remove(w)
+            except OSError:
+                pass
+
+
+async def _edge_phrase(text: str, out_path: str, voice: str = _DEFAULT_VOICE) -> None:
+    """Синтез с паузами между предложениями. При ошибке любого сегмента
+    бросает исключение — внешний цикл переключит голос целиком, без микса."""
+    sentences = _split_sentences(text)
+    if len(sentences) < 2 or Config.TTS_PAUSE <= 0:
+        await _edge_save(text, out_path, voice)
+        return
+    segs = []
+    try:
+        for i, sentence in enumerate(sentences):
+            seg = str(_SELF_DIR / "temp" / f"tts_seg_{os.getpid()}_{i}.mp3")
+            await _edge_save(sentence, seg, voice)
+            segs.append(seg)
+        _concat_tts(segs, out_path, Config.TTS_PAUSE)
+    finally:
+        for seg in segs:
+            try:
+                os.remove(seg)
+            except OSError:
+                pass
+
+
 async def probe_primary_voice() -> None:
     """Проверить основной голос на старте: если молчит — сразу на паузу.
 
@@ -206,7 +276,8 @@ def _apply_eq(in_path: str) -> str:
         r = subprocess.run(
             [
                 _get_ffmpeg(), "-y", "-i", in_path,
-                "-af", "lowshelf=f=150:w=1:g=4,highshelf=f=6000:w=1:g=4",
+                "-af", "lowshelf=f=150:w=1:g=4,highshelf=f=6000:w=1:g=4,"
+                       "loudnorm=I=-17:TP=-1.5:LRA=11",
                 out,
             ],
             capture_output=True,
@@ -306,7 +377,7 @@ async def text_to_speech(text: str) -> str:
     for voice, f0 in try_voices:
         for attempt in range(1, _RETRIES_PER_VOICE + 1):
             try:
-                await _edge_save(text, raw, voice)
+                await _edge_phrase(text, raw, voice)
                 last_err = None
                 break
             except Exception as e:
