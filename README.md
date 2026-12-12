@@ -110,6 +110,7 @@ Copy-Item .env.example .env
 | `GIGACHAT_MODEL` / `GIGACHAT_VISION_MODEL` | модель для фраз и для кадра (`GigaChat-2` / `GigaChat-2-Pro`) |
 | `OLLAMA_AUTOSTART` | `true` (дефолт) — бот сам поднимет `ollama serve`, если сервер закрыт |
 | `TTS_VOICES` | голоса edge-tts по приоритету через запятую; `голос:сдвиг_RVC` транспонирует под RVC |
+| `TTS_RATE` | темп речи edge-tts: `-25%` / `-35%` (дефолт) / `-45%`; медленнее — весомее |
 | `COMMENT_INTERVAL` | пауза vision-цикла, сек (мин. 10) |
 | `MONITOR_INDEX` | монитор для захвата: `0` — основной (дефолт), `1+` — второй и далее |
 | `GAME_WINDOW_TITLE` | часть заголовка окна игры (дефолт `Marathon`): vision молчит, пока игра не на переднем плане; пусто — комментировать любой экран |

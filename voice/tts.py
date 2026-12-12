@@ -55,9 +55,11 @@ def _model_tag() -> str:
 
 
 def _cache_tag(text: str, voice: str) -> str:
-    """Ключ кэша: текст + голос + RVC-модель. Без голоса смена TTS_VOICES
-    тихо доигрывала бы из кэша старое произношение, без модели — старый тембр."""
-    return hashlib.md5(f"{text}|{voice}|{_model_tag()}".encode()).hexdigest()[:8]
+    """Ключ кэша: текст + голос + RVC-модель + темп. Иначе смена TTS_VOICES,
+    модели или TTS_RATE тихо доигрывала бы старый звук."""
+    return hashlib.md5(
+        f"{text}|{voice}|{_model_tag()}|{Config.TTS_RATE}".encode()
+    ).hexdigest()[:8]
 
 
 def _cache_hit(tag: str, f0: int) -> str | None:
@@ -140,7 +142,7 @@ def _get_ffmpeg():
 
 async def _edge_save(text: str, path: str, voice: str = _DEFAULT_VOICE):
     import edge_tts
-    tts = edge_tts.Communicate(text, voice=voice, rate="-25%")
+    tts = edge_tts.Communicate(text, voice=voice, rate=Config.TTS_RATE)
     # Сеть до Microsoft иногда молчит: без лимита cycle висел до общего 120с.
     await asyncio.wait_for(tts.save(path), timeout=25)
 

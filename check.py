@@ -129,10 +129,12 @@ try:
     assert Config.RVC_F0METHOD == "rmvpe" and Config.RVC_INDEX_RATE == 0
     assert Config.RVC_PROTECT == 0.33 and Config.RVC_RESAMPLE_SR == 24000
     assert Config.RVC_RMS_MIX_RATE == 0.33
+    assert Config.TTS_RATE == "-35%", Config.TTS_RATE
     assert isinstance(Config.OLLAMA_AUTOSTART, bool), Config.OLLAMA_AUTOSTART
     os.makedirs(Config.TEMP_DIR, exist_ok=True)
     ok("config: импорт + TEMP_DIR создаётся")
     ok("config: RVC-режим и параметры цепочки")
+    ok("config: темп edge-tts -35% (TTS_RATE)")
 except Exception as e:
     fail("config", str(e))
 
@@ -724,6 +726,11 @@ try:
 
     assert _cache_tag("a", "v") == _cache_tag("a", "v")
     ok("cache_tag: детерминирован")
+    import inspect
+    from voice import tts as _tts
+    assert "Config.TTS_RATE" in inspect.getsource(_tts._edge_save)
+    assert "Config.TTS_RATE" in inspect.getsource(_tts._cache_tag)
+    ok("tts: темп берётся из Config.TTS_RATE и входит в ключ кэша")
 
     assert [v for v, _ in _parse_voices("one,two,three")] == ["one", "two", "three"]
     assert _parse_voices("ru-RU-SvetlanaNeural:-11") == [("ru-RU-SvetlanaNeural", -11)]
