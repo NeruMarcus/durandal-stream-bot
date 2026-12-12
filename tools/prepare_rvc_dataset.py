@@ -8,7 +8,7 @@
 
 Запуск (из корня проекта):
     rvc_env\\Scripts\\python tools\\prepare_rvc_dataset.py ^
-        --in "C:\\...\\mrthn-unpack\\resource" --out temp\\rvc_dataset\\durandal_v2
+        --in "C:\\...\\mrthn-unpack\\resource" --out datasets\\durandal_v2
 """
 
 import argparse

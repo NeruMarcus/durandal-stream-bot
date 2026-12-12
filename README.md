@@ -136,6 +136,8 @@ rvc_env\Scripts\pip install https://huggingface.co/Jmica/rvc/resolve/main/fairse
 | `f0G40k.pth`, `f0D40k.pth` | `models/rvc_webui/assets/pretrained/` | [RVC pretrained](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/main/pretrained) |
 | `durandal_v1_40k_e3000_s93000.pth` + `.index` | `models/rvc_webui/assets/weights/` | голос Дюрандаля, лежит в репозитории (~82 МБ) |
 
+Запасная модель v2 (e200 — чище, но ровнее по интонации) лежит локально в `assets/weights/v2_checkpoints/` и в git не попадает.
+
 Старшая эпоха выбирается автоматически. Демон греется в фоне при старте бота (в логе: `RVC warmup ok (17.7с, cpu)` — загрузка hubert+rmvpe идёт в первом запросе).
 
 ### 5. Проверка и запуск
@@ -196,11 +198,12 @@ durandal-stream-bot/
 │                    #   personality.py (фильтры фраз), prompts.py (промпты и заготовки),
 │                    #   brain.py (чат + память), session.py (счётчики сессии),
 │                    #   emotions.py (теги ru→en), memory.py
+├── datasets/        # датасет RVC: WAV + manifest (локально, не в git)
 ├── docs/screenshots/# кадры оверлея для README
-├── models/rvc_webui/# RVC-движок (код) + веса голоса Дюрандаля (в git, бэкап ~82 МБ)
+├── models/rvc_webui/# RVC-движок (код) + веса голоса Дюрандаля (в git, ~82 МБ)
 ├── prompts/         # промпты сцены/фразы/чата и банки заготовок (правятся без кода)
 ├── twitch/chat.py   # EventSub-бот: кулдаун, фильтры, фоновые ответы
-├── tools/           # prepare_voice.py — подготовка референсов для клонирования
+├── tools/           # референсы, датасет и индекс RVC, A/B-оценка голоса
 ├── voice/           # tts.py (edge-tts → 24k → RVC → EQ), audiofx.py (речь + эмбиент)
 ├── voice_samples/   # локальные референсы голоса (WAV в .gitignore)
 ├── temp/            # рантайм: overlay_state.json, TTS-фрагменты, cache/ (не коммитится)
