@@ -129,12 +129,12 @@ try:
     assert Config.RVC_F0METHOD == "rmvpe" and Config.RVC_INDEX_RATE == 0
     assert Config.RVC_PROTECT == 0.33 and Config.RVC_RESAMPLE_SR == 24000
     assert Config.RVC_RMS_MIX_RATE == 0.33
-    assert Config.TTS_RATE == "-15%", Config.TTS_RATE
+    assert Config.TTS_RATE == "-20%", Config.TTS_RATE
     assert isinstance(Config.OLLAMA_AUTOSTART, bool), Config.OLLAMA_AUTOSTART
     os.makedirs(Config.TEMP_DIR, exist_ok=True)
     ok("config: импорт + TEMP_DIR создаётся")
     ok("config: RVC-режим и параметры цепочки")
-    ok("config: темп edge-tts -15% (TTS_RATE)")
+    ok("config: темп edge-tts -20% (TTS_RATE)")
 except Exception as e:
     fail("config", str(e))
 
