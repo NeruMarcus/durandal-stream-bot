@@ -95,9 +95,9 @@ class Config:
         "ru-RU-DmitryNeural,ru-RU-SvetlanaNeural:-11,"
         "en-US-AndrewMultilingualNeural,en-US-BrianMultilingualNeural",
     )
-    # Темп edge-tts: "-35%" заметно медленнее обычного, под театральную
-    # подачу Дюрандаля. Меняется в .env без правки кода.
-    TTS_RATE: str = os.getenv("TTS_RATE", "-35%")
+    # Темп edge-tts: "-15%" — между обычной речью и театральной паузой.
+    # Меняется в .env без правки кода: +0%, -10%, -15%, -20%, -25%...
+    TTS_RATE: str = os.getenv("TTS_RATE", "-15%")
 
     @classmethod
     def llm_label(cls, vision: bool = False) -> str:

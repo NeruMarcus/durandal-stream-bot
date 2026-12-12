@@ -140,9 +140,15 @@ def _get_ffmpeg():
     return _FFMPEG
 
 
+def _rate_param(raw: str) -> str:
+    """edge-tts ждёт знак: 0% -> +0%. Иначе ValueError."""
+    rate = (raw or "").strip()
+    return rate if rate[:1] in ("+", "-") else "+" + rate
+
+
 async def _edge_save(text: str, path: str, voice: str = _DEFAULT_VOICE):
     import edge_tts
-    tts = edge_tts.Communicate(text, voice=voice, rate=Config.TTS_RATE)
+    tts = edge_tts.Communicate(text, voice=voice, rate=_rate_param(Config.TTS_RATE))
     # Сеть до Microsoft иногда молчит: без лимита cycle висел до общего 120с.
     await asyncio.wait_for(tts.save(path), timeout=25)
 
