@@ -99,7 +99,7 @@ class Config:
     # Меняется в .env без правки кода: +0%, -10%, -15%, -20%, -25%...
     TTS_RATE: str = os.getenv("TTS_RATE", "-20%")
     # Пауза между предложениями, сек. 0 — синтезировать фразу целиком.
-    TTS_PAUSE: float = _env_float("TTS_PAUSE", 0.45)
+    TTS_PAUSE: float = _env_float("TTS_PAUSE", 0.0)
 
     @classmethod
     def llm_label(cls, vision: bool = False) -> str:

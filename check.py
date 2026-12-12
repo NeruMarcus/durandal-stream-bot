@@ -130,13 +130,13 @@ try:
     assert Config.RVC_PROTECT == 0.33 and Config.RVC_RESAMPLE_SR == 24000
     assert Config.RVC_RMS_MIX_RATE == 0.33
     assert Config.TTS_RATE == "-20%", Config.TTS_RATE
-    assert Config.TTS_PAUSE == 0.45, Config.TTS_PAUSE
+    assert Config.TTS_PAUSE == 0.0, Config.TTS_PAUSE
     assert isinstance(Config.OLLAMA_AUTOSTART, bool), Config.OLLAMA_AUTOSTART
     os.makedirs(Config.TEMP_DIR, exist_ok=True)
     ok("config: импорт + TEMP_DIR создаётся")
     ok("config: RVC-режим и параметры цепочки")
     ok("config: темп edge-tts -20% (TTS_RATE)")
-    ok("config: пауза между предложениями 0.45с (TTS_PAUSE)")
+    ok("config: пауза между предложениями отключена (TTS_PAUSE=0)")
 except Exception as e:
     fail("config", str(e))
 
