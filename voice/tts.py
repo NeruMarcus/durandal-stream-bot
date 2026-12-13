@@ -155,7 +155,8 @@ async def _edge_save(text: str, path: str, voice: str = _DEFAULT_VOICE):
     await asyncio.wait_for(tts.save(path), timeout=25)
 
 
-_SENT_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+")
+_SENT_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+(?=[А-ЯЁA-Z«—–0-9-])")
+# Следующее слово со строчной не начинает фразу: «т.е.», «др.» не режем.
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -272,7 +273,8 @@ def _to_24k(in_path: str) -> str:
     return out
 
 
-def _apply_eq(in_path: str) -> str:
+def _apply_fx(in_path: str) -> str:
+    """Мягкий EQ + loudnorm до -17 LUFS (уровень как у остальных реплик)."""
     out = str(_SELF_DIR / "temp" / f"eq_{Path(in_path).stem}.wav")
     try:
         r = subprocess.run(
@@ -309,7 +311,7 @@ def _post_process(raw: str, f0up_key: int = _DEFAULT_F0) -> tuple[str, bool]:
     try:
         if Config.USE_RVC and time.monotonic() < _rvc_blocked_until:
             logger.info("RVC на паузе после сбоя, голос без конверсии")
-            result = _apply_eq(src24)
+            result = _apply_fx(src24)
         elif Config.USE_RVC:
             import rvc_convert
             try:
@@ -326,12 +328,12 @@ def _post_process(raw: str, f0up_key: int = _DEFAULT_F0) -> tuple[str, bool]:
                     f"RVC недоступен ({e}), голос без конверсии; "
                     f"повтор через {_RVC_RETRY_SEC / 60:.0f} мин"
                 )
-                result = _apply_eq(src24)
+                result = _apply_fx(src24)
             else:
-                result = _apply_eq(rvc_out)
+                result = _apply_fx(rvc_out)
         else:
-            result = _apply_eq(src24)
-        # _to_24k/_apply_eq при сбое ffmpeg возвращают вход unchanged:
+            result = _apply_fx(src24)
+        # _to_24k/_apply_fx при сбое ffmpeg возвращают вход unchanged:
         # такой путь лежит в списке на удаление ниже, и без этой проверки
         # вызывающий получил бы ссылку на уже удалённый файл.
         if not result or not os.path.exists(result):

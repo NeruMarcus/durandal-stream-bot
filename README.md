@@ -136,8 +136,6 @@ rvc_env\Scripts\pip install https://huggingface.co/Jmica/rvc/resolve/main/fairse
 | `f0G40k.pth`, `f0D40k.pth` | `models/rvc_webui/assets/pretrained/` | [RVC pretrained](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/main/pretrained) |
 | `durandal_v1_40k_e3000_s93000.pth` + `.index` | `models/rvc_webui/assets/weights/` | голос Дюрандаля, лежит в репозитории (~82 МБ) |
 
-Запасная модель v2 (e200 — чище, но ровнее по интонации) лежит локально в `assets/weights/v2_checkpoints/` и в git не попадает.
-
 Старшая эпоха выбирается автоматически. Демон греется в фоне при старте бота (в логе: `RVC warmup ok (17.7с, cpu)` — загрузка hubert+rmvpe идёт в первом запросе).
 
 ### 5. Проверка и запуск

@@ -753,9 +753,12 @@ try:
     assert _rate_param("+10%") == "+10%"
     assert _split_sentences("A. B? C!") == ["A.", "B?", "C!"]
     assert _split_sentences("Одна фраза") == ["Одна фраза"]
+    assert _split_sentences("Это т.е. пример. Дальше — текст.") == [
+        "Это т.е. пример.", "Дальше — текст."
+    ]
     assert "Config.TTS_RATE" in inspect.getsource(_tts._edge_save)
     assert "Config.TTS_RATE" in inspect.getsource(_tts._cache_tag)
-    assert "loudnorm" in inspect.getsource(_tts._apply_eq)
+    assert "loudnorm" in inspect.getsource(_tts._apply_fx)
     ok("tts: темп из Config.TTS_RATE, паузы по предложениям, loudnorm")
 
     assert [v for v, _ in _parse_voices("one,two,three")] == ["one", "two", "three"]
@@ -887,7 +890,7 @@ try:
         w.writeframes(b"\x00\x00" * 2400)
 
     _saved = (Config.USE_RVC, _tts2._rvc_blocked_until,
-              _tts2._to_24k, _tts2._apply_eq, _rvc.rvc_convert)
+              _tts2._to_24k, _tts2._apply_fx, _rvc.rvc_convert)
     _calls = []
 
     def _boom(*a, **k):
@@ -898,7 +901,7 @@ try:
         Config.USE_RVC = True
         _tts2._rvc_blocked_until = 0.0
         _tts2._to_24k = lambda p: p
-        _tts2._apply_eq = lambda p: p
+        _tts2._apply_fx = lambda p: p
         _rvc.rvc_convert = _boom
 
         out1, conv1 = _tts2._post_process(_wav, 1)
@@ -909,7 +912,7 @@ try:
         ok("tts: отказ RVC -> пауза, следующая фраза не ждёт таймаут")
     finally:
         (Config.USE_RVC, _tts2._rvc_blocked_until,
-         _tts2._to_24k, _tts2._apply_eq, _rvc.rvc_convert) = _saved
+         _tts2._to_24k, _tts2._apply_fx, _rvc.rvc_convert) = _saved
         try:
             os.remove(_wav)
         except OSError:
