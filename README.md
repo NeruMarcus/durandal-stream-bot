@@ -196,14 +196,13 @@ durandal-stream-bot/
 │                    #   personality.py (фильтры фраз), prompts.py (промпты и заготовки),
 │                    #   brain.py (чат + память), session.py (счётчики сессии),
 │                    #   emotions.py (теги ru→en), memory.py
-├── datasets/        # датасет RVC: WAV + manifest (локально, не в git)
-├── docs/screenshots/# кадры оверлея для README
+├── datasets/        # датасет RVC + транскрипты (локально, не в git)
+├── docs/            # screenshots, samples/ (финальный голос), voice_samples.md
 ├── models/rvc_webui/# RVC-движок (код) + веса голоса Дюрандаля (в git, ~82 МБ)
 ├── prompts/         # промпты сцены/фразы/чата и банки заготовок (правятся без кода)
 ├── twitch/chat.py   # EventSub-бот: кулдаун, фильтры, фоновые ответы
 ├── tools/           # референсы, датасет и индекс RVC, A/B-оценка голоса
-├── voice/           # tts.py (edge-tts → 24k → RVC → EQ), audiofx.py (речь + эмбиент)
-├── voice_samples/   # локальные референсы голоса (WAV в .gitignore)
+├── voice/           # tts.py (edge-tts → 24k → RVC → EQ + loudnorm), audiofx.py
 ├── temp/            # рантайм: overlay_state.json, TTS-фрагменты, cache/ (не коммитится)
 ├── auth_twitch.py   # разовый OAuth (`run.bat auth`)
 ├── check.py         # песочница без сети/токенов (фильтры фраз, overlay, Twitch-фейки)

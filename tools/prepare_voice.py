@@ -7,7 +7,7 @@ MIDA выгружает WAV 48 кГц/стерео, у которого в на�
 
 Запуск (из корня проекта):
     venv\\Scripts\\python tools\\prepare_voice.py ^
-        --in "C:\\...\\MIDA Unpack\\Sound\\sr_audio_01d7_ru" --out voice_samples
+        --in "C:\\...\\MIDA Unpack\\Sound\\sr_audio_01d7_ru" --out datasets\\refs
 
 Если автоопределение ошиблось, вступление можно срезать принудительно:
     ... --skip 4      (все файлы: срезать ровно 4 секунды)

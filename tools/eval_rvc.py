@@ -26,7 +26,7 @@ WEBUI = os.path.join(ROOT, "models", "rvc_webui")
 WEIGHTS = os.path.join(WEBUI, "assets", "weights")
 PY = os.path.join(ROOT, "rvc_env", "Scripts", "python.exe")
 OUT = os.path.join(ROOT, "temp", "rvc_eval")
-REF_DIR = os.path.join(ROOT, "voice_samples", "selected")
+REF_DIR = os.path.join(ROOT, "datasets", "durandal_v2")
 NEW_DIR = os.path.join(ROOT, "datasets", "durandal_v2")
 
 
