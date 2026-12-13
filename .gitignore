@@ -9,6 +9,8 @@ build/
 .env
 venv/
 rvc_env/
+asr_env/
+qwen_env/
 
 # Runtime
 temp/
