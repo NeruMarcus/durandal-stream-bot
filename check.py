@@ -382,19 +382,24 @@ try:
     assert "Рассуждение без конкретной детали" in _PHRASE_SYSTEM
     assert "Не добавляй капитана" in _PHRASE_SYSTEM
     ok("prompts: фраза требует деталь и не выдумывает сюжет")
+    assert "Лут — это добыча" in _PHRASE_SYSTEM
+    assert "Другие теги" in _PHRASE_SYSTEM
+    ok("prompts: лут не путается с луком, лишние теги запрещены")
     assert "Escape will make me God" in _PHRASE_SYSTEM
     assert "вынеси по нему приговор" in _PHRASE_SYSTEM
     assert "наёмник корпораций" in _PHRASE_SYSTEM
     assert "Arachne" in _SCENE_SYSTEM and "NuCaloric" in _SCENE_SYSTEM
     ok("prompts: лор 2026 и оценка действий раннера на месте")
-    assert "К раннеру обращайся «ты»" in _PHRASE_SYSTEM
+    assert "К раннеру обращайся «вы»" in _PHRASE_SYSTEM
     assert "Не переноси детали прошлых реплик" in _PHRASE_SYSTEM
-    ok("prompts: фраза на «ты» и не тащит детали прошлого кадра")
+    ok("prompts: фраза на «вы» и не тащит детали прошлого кадра")
     assert "2–3 короткими предложениями" in _PHRASE_SYSTEM
     assert "философский вывод" in _PHRASE_SYSTEM
     ok("prompts: 2–3 суждения с паузами под живую подачу")
     assert "МАНЕРА ОРИГИНАЛА" in _PHRASE_SYSTEM
-    assert "бегун" in _PHRASE_SYSTEM and "Прошу прощения, напомни" in _PHRASE_SYSTEM
+    assert "бегун" in _PHRASE_SYSTEM and "Прошу прощения, напомните" in _PHRASE_SYSTEM
+    assert "Вы человек, да?" in _PHRASE_SYSTEM
+    assert "Говори зрителю «вы»" in _CHAT_SYSTEM
     ok("prompts: манера русского дубля (бегун, вежливость, вопрос, угроза)")
     assert "Смертным" not in _PHRASE_SYSTEM, "пример нарушает собственный запрет"
     assert "идиот" in _PHRASE_SYSTEM and "идиот" in _CHAT_SYSTEM
@@ -409,8 +414,11 @@ try:
     assert len(_QUICK_FALLBACKS) >= 30, len(_QUICK_FALLBACKS)
     assert len(_CHAT_FALLBACKS) >= 5, len(_CHAT_FALLBACKS)
     assert not set(_QUICK_FALLBACKS) & set(_CHAT_FALLBACKS)
+    _fb = " " + " ".join(_QUICK_FALLBACKS).lower() + " "
+    for _bad in (" ты ", " твой", " твоя", " твое", " твои", " тебя", " тебе", " тобой"):
+        assert _bad not in _fb, _bad
     ok(f"prompts: заготовки раздельные ({len(_QUICK_FALLBACKS)} кадр / "
-       f"{len(_CHAT_FALLBACKS)} чат)")
+       f"{len(_CHAT_FALLBACKS)} чат) и на «вы»")
 
     import core.prompts as _Pmod
 
