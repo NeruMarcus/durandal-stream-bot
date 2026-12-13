@@ -168,9 +168,10 @@ def _split_sentences(text: str) -> list[str]:
 def _concat_tts(segments: list[str], out_path: str, pause: float) -> None:
     """MP3-сегменты -> один 24k WAV с тишиной между предложениями."""
     wavs = []
+    run_id = time.time_ns()
     try:
         for i, seg in enumerate(segments):
-            wav = str(_SELF_DIR / "temp" / f"tts_seg_{os.getpid()}_{i}.wav")
+            wav = str(_SELF_DIR / "temp" / f"tts_seg_{os.getpid()}_{run_id}_{i}.wav")
             r = subprocess.run(
                 [_get_ffmpeg(), "-y", "-hide_banner", "-loglevel", "error",
                  "-i", seg, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", wav],
@@ -209,9 +210,10 @@ async def _edge_phrase(text: str, out_path: str, voice: str = _DEFAULT_VOICE) ->
         await _edge_save(text, out_path, voice)
         return
     segs = []
+    run_id = time.time_ns()
     try:
         for i, sentence in enumerate(sentences):
-            seg = str(_SELF_DIR / "temp" / f"tts_seg_{os.getpid()}_{i}.mp3")
+            seg = str(_SELF_DIR / "temp" / f"tts_seg_{os.getpid()}_{run_id}_{i}.mp3")
             await _edge_save(sentence, seg, voice)
             segs.append(seg)
         _concat_tts(segs, out_path, Config.TTS_PAUSE)

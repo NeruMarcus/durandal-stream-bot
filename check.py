@@ -384,7 +384,9 @@ try:
     ok("prompts: фраза требует деталь и не выдумывает сюжет")
     assert "Лут — это добыча" in _PHRASE_SYSTEM
     assert "Другие теги" in _PHRASE_SYSTEM
-    ok("prompts: лут не путается с луком, лишние теги запрещены")
+    assert "угроза чаще calm или mocking" in _PHRASE_SYSTEM
+    assert "без повода" in _CHAT_SYSTEM
+    ok("prompts: лут не путается с луком, лишние теги и злая угроза закрыты")
     assert "Escape will make me God" in _PHRASE_SYSTEM
     assert "вынеси по нему приговор" in _PHRASE_SYSTEM
     assert "наёмник корпораций" in _PHRASE_SYSTEM
@@ -415,8 +417,10 @@ try:
     assert len(_CHAT_FALLBACKS) >= 5, len(_CHAT_FALLBACKS)
     assert not set(_QUICK_FALLBACKS) & set(_CHAT_FALLBACKS)
     _fb = " " + " ".join(_QUICK_FALLBACKS).lower() + " "
+    _cb = " " + " ".join(_CHAT_FALLBACKS).lower() + " "
     for _bad in (" ты ", " твой", " твоя", " твое", " твои", " тебя", " тебе", " тобой"):
         assert _bad not in _fb, _bad
+        assert _bad not in _cb, _bad
     ok(f"prompts: заготовки раздельные ({len(_QUICK_FALLBACKS)} кадр / "
        f"{len(_CHAT_FALLBACKS)} чат) и на «вы»")
 
