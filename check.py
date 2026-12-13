@@ -393,6 +393,9 @@ try:
     assert "2–3 короткими предложениями" in _PHRASE_SYSTEM
     assert "философский вывод" in _PHRASE_SYSTEM
     ok("prompts: 2–3 суждения с паузами под живую подачу")
+    assert "МАНЕРА ОРИГИНАЛА" in _PHRASE_SYSTEM
+    assert "бегун" in _PHRASE_SYSTEM and "Прошу прощения, напомни" in _PHRASE_SYSTEM
+    ok("prompts: манера русского дубля (бегун, вежливость, вопрос, угроза)")
     assert "Смертным" not in _PHRASE_SYSTEM, "пример нарушает собственный запрет"
     assert "идиот" in _PHRASE_SYSTEM and "идиот" in _CHAT_SYSTEM
     assert "статуя" in _PHRASE_SYSTEM
