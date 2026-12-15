@@ -307,6 +307,10 @@ try:
         seen.add(text)
     assert len(seen) > 3, "фолбеки не варьируются"
     ok(f"personality: generate_fallback x25, уникальных {len(seen)}, эмоции только en")
+    _clean = P._sanitize_scene("Рюкзак 28 слотов, сумма $20k, скидка 50%.")
+    assert "28" not in _clean and "$" not in _clean and "%" not in _clean, _clean
+    assert "несколько" in _clean and "указана цена" in _clean and "указана доля" in _clean, _clean
+    ok("personality: числа/цены/проценты вычищаются из сцены до фразы")
 except Exception as e:
     fail("personality", f"{type(e).__name__}: {e}")
 
@@ -407,6 +411,8 @@ try:
     assert "Никогда не цитируй надписи интерфейса" in _PHRASE_SYSTEM
     assert "Не выдумывай метаморфозы" in _PHRASE_SYSTEM
     assert "Не переименовывай объекты" in _PHRASE_SYSTEM
+    assert "Не придумывай объектам профессии" in _PHRASE_SYSTEM
+    assert "Не переделывай странные названия" in _PHRASE_SYSTEM
     assert "Не ставь sarcastic больше чем в половине" in _PHRASE_SYSTEM
     ok("prompts: защита от HUD-мусора, метаморфоз и переименований")
     assert "Смертным" not in _PHRASE_SYSTEM, "пример нарушает собственный запрет"

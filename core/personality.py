@@ -80,6 +80,7 @@ _NUMBER_RE = re.compile(
 # (таймаут, пустой ответ): повторный запрос с тем же кадром дешёвый — локальная Ollama
 # кэширует энкодинг картинки, — а вот ждать второй таймаут бессмысленно.
 _REJECT = object()
+_NOT_GAME = object()
 
 
 def _strip_detail_line(text: str) -> str:
@@ -322,6 +323,24 @@ def _describe_scene(b64: str) -> str | None:
     return text
 
 
+_SCENE_PRICE_RE = re.compile(
+    r"[$€₽]\s*\d[\d\s.,]*[kKmMкК]?"
+    r"|\b\d[\d.,]*\s*(?:тыс\.?|руб\.?|кредитов|кредов|долларов|[kKmMкК])\b",
+    re.I,
+)
+_SCENE_PCT_RE = re.compile(r"\b\d+(?:[.,]\d+)?\s*%")
+_SCENE_NUM_RE = re.compile(r"\d[\d.,]*")
+
+
+def _sanitize_scene(desc: str) -> str:
+    """Чистит числа/цены/проценты до стадии фразы: иначе модель повторяет
+    их словами, _NUMBER_RE дважды бракует фразу и уходит заготовка."""
+    text = _SCENE_PRICE_RE.sub("указана цена", desc)
+    text = _SCENE_PCT_RE.sub("указана доля", text)
+    text = _SCENE_NUM_RE.sub("несколько", text)
+    return text
+
+
 def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | object:
     """Стадия 2: описание → фраза Дюрандаля. Дешёвая (текст, ~2с).
 
@@ -329,6 +348,7 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
     """
     from core.llm import LLMError, chat as llm_chat
 
+    desc = _sanitize_scene(desc)
     user_text = f"Описание кадра: {desc}\nДай строку [emotion] фраза."
     facts = SESSION.prompt_line()
     if facts:
@@ -427,6 +447,10 @@ def _cloud_commentary(b64: str, temperature: float = 0.65) -> str | None | objec
     desc = _describe_scene(b64)
     if desc is None:
         return None
+    desc = _sanitize_scene(desc)
+    if "НЕ ИГРА" in desc[:32].upper():
+        logger.info(f"Vision: не игровой кадр, пропуск ({desc[:100]})")
+        return _NOT_GAME
     # Пишем целиком: обрезанный лог («панель управления с…») неотличим от
     # оборванной мысли модели и мешает сверять описание с экраном.
     logger.info(f"Vision сцена: {desc}")
@@ -493,6 +517,10 @@ def generate_vision_commentary() -> tuple[str, str] | None:
 
     path = capture_screen()
     try:
+        # Гонка: окно проверили до захвата, а на экране уже другое окно.
+        if not title_matches(foreground_title(), Config.GAME_WINDOW_TITLE):
+            logger.info("Vision: окно сменилось во время захвата, пауза")
+            return None
         if is_unchanged(path):
             logger.info("Кадр не изменился, пропуск LLM")
             return None
@@ -507,6 +535,8 @@ def generate_vision_commentary() -> tuple[str, str] | None:
         # Повторы фразы _cloud_commentary отрабатывает сам по готовому
         # описанию; снаружи один вызов — переописывать кадр не надо.
         result = _cloud_commentary(b64)
+        if result is _NOT_GAME:
+            return None
         if result is None or result is _REJECT:
             logger.info("Vision: фолбек")
             return generate_fallback()

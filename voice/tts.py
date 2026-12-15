@@ -116,10 +116,12 @@ def _parse_voices(raw: str) -> list[tuple[str, int]]:
 
 _VOICES = _parse_voices(Config.TTS_VOICES)
 
-# Голос, который только что стабильно молчал, не дёргаем на каждой фразе:
-# иначе каждая реплика ждёт два таймаута (по ~15с) до фолбэка.
+# Голос, который стабильно молчит, не дёргаем на каждой фразе: иначе каждая
+# реплика ждёт два таймаута (по ~15с) до фолбэка. Пауза растёт 10→20→40→60 мин.
 _VOICE_COOLDOWN_SEC = 600.0
+_VOICE_COOLDOWN_MAX_SEC = 3600.0
 _voice_blocked_until: dict[str, float] = {}
+_voice_fail_count: dict[str, int] = {}
 
 
 def _voice_ready(voice: str) -> bool:
@@ -127,10 +129,12 @@ def _voice_ready(voice: str) -> bool:
 
 
 def _block_voice(voice: str) -> None:
-    _voice_blocked_until[voice] = time.monotonic() + _VOICE_COOLDOWN_SEC
+    fails = _voice_fail_count.get(voice, 0) + 1
+    _voice_fail_count[voice] = fails
+    cooldown = min(_VOICE_COOLDOWN_SEC * (2 ** (fails - 1)), _VOICE_COOLDOWN_MAX_SEC)
+    _voice_blocked_until[voice] = time.monotonic() + cooldown
     logger.warning(
-        f"edge-tts: {voice} стабильно молчит — пауза "
-        f"{_VOICE_COOLDOWN_SEC / 60:.0f} мин"
+        f"edge-tts: {voice} стабильно молчит — пауза {cooldown / 60:.0f} мин"
     )
 
 
@@ -246,6 +250,7 @@ async def probe_primary_voice() -> None:
             f"edge-tts: {voice} не ответил на старте ({type(e).__name__})"
         )
     else:
+        _voice_fail_count.pop(voice, None)
         logger.info(f"edge-tts: {voice} на старте отвечает")
     finally:
         try:
@@ -393,6 +398,7 @@ async def text_to_speech(text: str) -> str:
                 if attempt < _RETRIES_PER_VOICE:
                     await asyncio.sleep(2)
         if last_err is None:
+            _voice_fail_count.pop(voice, None)
             if _voice_blocked_until.pop(voice, None) is not None:
                 logger.info(f"edge-tts: {voice} снова отвечает")
             if voice != _VOICES[0][0]:
