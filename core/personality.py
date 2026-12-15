@@ -330,6 +330,7 @@ _SCENE_PRICE_RE = re.compile(
 )
 _SCENE_PCT_RE = re.compile(r"\b\d+(?:[.,]\d+)?\s*%")
 _SCENE_NUM_RE = re.compile(r"\d[\d.,]*")
+_SCENE_ACME_RE = re.compile(r"(?<!Cyber)\bAcme\b", re.I)
 
 
 def _sanitize_scene(desc: str) -> str:
@@ -338,7 +339,16 @@ def _sanitize_scene(desc: str) -> str:
     text = _SCENE_PRICE_RE.sub("указана цена", desc)
     text = _SCENE_PCT_RE.sub("указана доля", text)
     text = _SCENE_NUM_RE.sub("несколько", text)
-    return text
+    return _SCENE_ACME_RE.sub("CyberAcme", text)
+
+
+def _unbalanced_quotes(text: str) -> bool:
+    """Непарная кавычка — след скопированной надписи HUD («Уранус\", ...»)."""
+    return (
+        text.count('"') % 2 == 1
+        or text.count("«") != text.count("»")
+        or text.count("“") != text.count("”")
+    )
 
 
 def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | object:
@@ -403,6 +413,9 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
             return _REJECT
         logger.info(f"Vision: срезал обрывок надписи из начала: {leading[:160]}")
         text = leading
+    if _unbalanced_quotes(text):
+        logger.info(f"Vision: непарные кавычки, переспрос: {text[:160]}")
+        return _REJECT
     if _NUMBER_RE.search(text):
         logger.info(f"Vision: про цифры HUD, переспрос: {text[:160]}")
         return _REJECT

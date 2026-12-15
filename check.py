@@ -310,7 +310,10 @@ try:
     _clean = P._sanitize_scene("Рюкзак 28 слотов, сумма $20k, скидка 50%.")
     assert "28" not in _clean and "$" not in _clean and "%" not in _clean, _clean
     assert "несколько" in _clean and "указана цена" in _clean and "указана доля" in _clean, _clean
-    ok("personality: числа/цены/проценты вычищаются из сцены до фразы")
+    assert P._sanitize_scene("здание компании ACME") == "здание компании CyberAcme"
+    assert P._sanitize_scene("CyberAcme и Acme") == "CyberAcme и CyberAcme"
+    assert P._unbalanced_quotes('Уранус", ночь') and not P._unbalanced_quotes('"жив" или "мёртв"')
+    ok("personality: числа/цены/проценты и Acme чистятся, непарные кавычки ловятся")
 except Exception as e:
     fail("personality", f"{type(e).__name__}: {e}")
 
@@ -413,6 +416,11 @@ try:
     assert "Не переименовывай объекты" in _PHRASE_SYSTEM
     assert "Не придумывай объектам профессии" in _PHRASE_SYSTEM
     assert "Не переделывай странные названия" in _PHRASE_SYSTEM
+    assert "Не приписывай зданиям, станциям" in _PHRASE_SYSTEM
+    assert "без канцелярита и причастных оборотов" in _PHRASE_SYSTEM
+    assert "псевдофилософии" in _PHRASE_SYSTEM
+    assert "Не расшифровывай и не обыгрывай аббревиатуры" in _PHRASE_SYSTEM
+    assert "аббревиатуры и латинские имена" in _SCENE_SYSTEM
     assert "Acme — это CyberAcme" in _PHRASE_SYSTEM
     assert "Корпорацию Acme пиши полностью — CyberAcme" in _SCENE_SYSTEM
     assert "Последнее предложение — не ярлык" in _PHRASE_SYSTEM
