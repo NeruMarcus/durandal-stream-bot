@@ -290,6 +290,12 @@ _FAKE_MEMORY_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Зачин причастием («Стоящий перед выбором…», «Стоящий посредине коридора…»):
+# канцелярит, который модель лепит в начало вместо действия.
+_PARTICIPLE_OPEN_RE = re.compile(
+    r"^\s*(?:\[[^\]]*\]\s*)?[А-ЯЁа-яё]+(?:щий|щая|щее|щие)\b"
+)
+
 # Модель иногда отвечает по-английски (особенно если на кадре английские
 # надписи). Для русского стрима это брак: сравниваем долю кириллицы и латиницы,
 # имена и названия оружия латиницей при этом не мешают.
@@ -372,15 +378,28 @@ _SCENE_PRICE_RE = re.compile(
 _SCENE_PCT_RE = re.compile(r"\b\d+(?:[.,]\d+)?\s*%")
 _SCENE_NUM_RE = re.compile(r"\d[\d.,]*")
 _SCENE_ACME_RE = re.compile(r"(?<!Cyber)\bAcme\b", re.I)
+_CYBERACME_RE = re.compile(r"\bCyberacme\b", re.I)
+# Длинные слипшиеся служебные строки HUD (UECS RZ-RD-BLUEPRINTS-...):
+# модель копирует из них слова, поэтому заменяем на нейтральную пометку.
+_SCENE_SLOP_RE = re.compile(
+    r"\b[A-Z0-9]+(?:-[A-Z0-9]+){2,}\b|[A-Za-z0-9_]{24,}"
+)
+
+
+def _fix_brand_case(text: str) -> str:
+    return _CYBERACME_RE.sub("CyberAcme", text)
 
 
 def _sanitize_scene(desc: str) -> str:
-    """Чистит числа/цены/проценты до стадии фразы: иначе модель повторяет
-    их словами, _NUMBER_RE дважды бракует фразу и уходит заготовка."""
-    text = _SCENE_PRICE_RE.sub("указана цена", desc)
+    """Чистит числа/цены/проценты и HUD-мусор до стадии фразы: иначе модель
+    повторяет их словами, _NUMBER_RE дважды бракует фразу и уходит заготовка."""
+    text = _SCENE_SLOP_RE.sub("стилизованная надпись", desc)
+    text = _SCENE_PRICE_RE.sub("указана цена", text)
     text = _SCENE_PCT_RE.sub("указана доля", text)
-    text = _SCENE_NUM_RE.sub("несколько", text)
-    return _SCENE_ACME_RE.sub("CyberAcme", text)
+    text = _SCENE_NUM_RE.sub(" несколько ", text)
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    text = _SCENE_ACME_RE.sub("CyberAcme", text)
+    return _fix_brand_case(text)
 
 
 def _unbalanced_quotes(text: str) -> bool:
@@ -479,6 +498,10 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
     if _FAKE_MEMORY_RE.search(text):
         logger.info(f"Vision: выдуманная память места, переспрос: {text[:160]}")
         return _REJECT
+    if _PARTICIPLE_OPEN_RE.search(text):
+        logger.info(f"Vision: зачин-причастие, переспрос: {text[:160]}")
+        return _REJECT
+    text = _fix_brand_case(text)
     if _OPEN_RE.search(text):
         trimmed = _OPEN_DROP_RE.sub("", text).strip()
         if not trimmed:

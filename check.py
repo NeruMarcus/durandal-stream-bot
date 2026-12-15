@@ -312,8 +312,12 @@ try:
     assert "несколько" in _clean and "указана цена" in _clean and "указана доля" in _clean, _clean
     assert P._sanitize_scene("здание компании ACME") == "здание компании CyberAcme"
     assert P._sanitize_scene("CyberAcme и Acme") == "CyberAcme и CyberAcme"
+    assert P._sanitize_scene("трубы Cyberacme") == "трубы CyberAcme"
+    _slop = P._sanitize_scene("терминал UECS RZ-RD-BLUEPRINTS-MODELS-SYSTEMS-KEYPAD-TESTING")
+    assert "BLUEPRINTS" not in _slop and "стилизованная надпись" in _slop, _slop
+    assert P._sanitize_scene("KKV-XD12B") == "KKV-XD несколько B"
     assert P._unbalanced_quotes('Уранус", ночь') and not P._unbalanced_quotes('"жив" или "мёртв"')
-    ok("personality: числа/цены/проценты и Acme чистятся, непарные кавычки ловятся")
+    ok("personality: числа, HUD-слоп, Acme и регистр CyberAcme чистятся, непарные кавычки ловятся")
 except Exception as e:
     fail("personality", f"{type(e).__name__}: {e}")
 
@@ -353,6 +357,8 @@ try:
     assert P2._FAKE_MEMORY_RE.search("Заводская стена хранит ваши тайны")
     assert P2._FAKE_MEMORY_RE.search("Метрополитен помнит предшественников")
     assert not P2._FAKE_MEMORY_RE.search("Раннер стоит возле стены завода")
+    assert P2._PARTICIPLE_OPEN_RE.search("Стоящий перед выбором — хуже мёртвого тела.")
+    assert not P2._PARTICIPLE_OPEN_RE.search("Раннер стоит возле двери.")
     ok("filters: цифры HUD, чужие интонации и память стен ловятся, одиночные цифры целы")
 
     assert P2._is_russian("Дробовик Reload+ — твой выбор.")
