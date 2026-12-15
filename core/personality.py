@@ -44,15 +44,11 @@ _BIGRAM_STOP = frozenset({
 
 
 def _bigrams(text: str) -> set[str]:
-    """Пары значимых слов: ловят повтор образа («стена хранит»), когда
-    первые 10 слов и набор слов уже расходятся."""
-    words = [w.strip(_WORD_STRIP).lower() for w in text.split()]
-    return {
-        f"{a} {b}"
-        for a, b in zip(words, words[1:])
-        if len(a) >= 4 and len(b) >= 4
-        and a not in _BIGRAM_STOP and b not in _BIGRAM_STOP
-    }
+    """Пары значимых слов: ловят повтор образа («стена хранит», «спиной
+    опасности»), когда первые 10 слов и набор слов уже расходятся."""
+    raw = [w.strip(_WORD_STRIP).lower() for w in text.split()]
+    words = [w for w in raw if len(w) >= 4 and w not in _BIGRAM_STOP]
+    return {f"{a} {b}" for a, b in zip(words, words[1:])}
 
 
 def _dedup(text: str) -> bool:
@@ -401,6 +397,16 @@ _SCENE_NUMWORD_PCT_RE = re.compile(
     rf"\b{_NUMWORD_CORE}\s*(?:%|процент\w*)",
     re.IGNORECASE,
 )
+# Уровни/ранги словами («уровень улучшения – двадцать седьмой»): _NUMBER_RE
+# потом бракует фразу, поэтому крупные числительные чистим в сцене.
+_SCENE_NUMWORD_BIG_RE = re.compile(
+    r"\b(?:десят\w*|одиннадцат\w*|двенадцат\w*|тринадцат\w*|четырнадцат\w*|"
+    r"пятнадцат\w*|шестнадцат\w*|семнадцат\w*|восемнадцат\w*|девятнадцат\w*|"
+    r"двадцат\w*|тридцат\w*|сорок\w*|пятьдесят\w*|шестьдесят\w*|семьдесят\w*|"
+    r"восемьдесят\w*|девяносто\w*|сто|двести|триста|четыреста|пятьсот|"
+    r"шестьсот|семьсот|восемьсот|девятьсот)\b",
+    re.IGNORECASE,
+)
 
 
 def _fix_brand_case(text: str) -> str:
@@ -415,6 +421,7 @@ def _sanitize_scene(desc: str) -> str:
     text = _SCENE_NUMWORD_PRICE_RE.sub("указана цена", text)
     text = _SCENE_PCT_RE.sub("указана доля", text)
     text = _SCENE_NUMWORD_PCT_RE.sub("указана доля", text)
+    text = _SCENE_NUMWORD_BIG_RE.sub("несколько", text)
     text = _SCENE_NUM_RE.sub(" несколько ", text)
     text = re.sub(r"\s{2,}", " ", text).strip()
     text = _SCENE_ACME_RE.sub("CyberAcme", text)

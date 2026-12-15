@@ -319,6 +319,8 @@ try:
     _word_price = P._sanitize_scene("Костюм стоимостью около семнадцати тысяч единиц валюты")
     assert "семнадцати" not in _word_price and "указана цена" in _word_price, _word_price
     assert "два врага" in P._sanitize_scene("два врага и один выход"), "числовые слова вне цен не тронуты"
+    _lvl = P._sanitize_scene("Указан уровень улучшения – двадцать седьмой.")
+    assert "двадцать" not in _lvl and "несколько" in _lvl, _lvl
     assert P._unbalanced_quotes('Уранус", ночь') and not P._unbalanced_quotes('"жив" или "мёртв"')
     ok("personality: числа, цены словами, HUD-слоп, Acme чистятся, непарные кавычки ловятся")
 except Exception as e:
@@ -374,6 +376,8 @@ try:
     assert P2._dedup("неон квиксильва зонтик параллакс") is True
     P2._remember("Заводская стена хранит ваши тайны дольше, чем заслуживаете.")
     assert P2._dedup("Стена хранит тайны долго, ночь — бесконечно.") is False
+    P2._remember("Спиной к опасности — элегантный подход. Город далеко, враг ближе.")
+    assert P2._dedup("Спиной к опасности — мудрое решение для тех, кому нечего защищать.") is False
     P2._remember("[mocking] тестовая пометка")
     assert "[" not in P2._recent_texts(1)[0]
     ok("filters: дедуп ловит повтор и общий образ, remember хранит без тега")
@@ -397,7 +401,8 @@ try:
 
     assert "ТИП: описание" in _SCENE_SYSTEM
     assert "Ответ из одного слова" in _SCENE_SYSTEM
-    ok("prompts: сцена требует описание, а не одно слово-тип")
+    assert "Twitch Studio" in _SCENE_SYSTEM and "VS Code" in _SCENE_SYSTEM
+    ok("prompts: сцена требует описание, а не одно слово-тип; не-игровые окна перечислены")
     assert "не угадывай" in _SCENE_SYSTEM and "имя игрока" in _SCENE_SYSTEM
     ok("prompts: сцена не угадывает названия и не путает ник с экипировкой")
     assert "Рассуждение без конкретной детали" in _PHRASE_SYSTEM
