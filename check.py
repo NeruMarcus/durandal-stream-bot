@@ -350,7 +350,10 @@ try:
     assert P2._FAIL_RE.search("мой милый друг")
     assert P2._FAIL_RE.search("что за представление")
     assert not P2._FAIL_RE.search("представление о долге")
-    ok("filters: цифры HUD и чужие интонации ловятся, одиночные цифры целы")
+    assert P2._FAKE_MEMORY_RE.search("Заводская стена хранит ваши тайны")
+    assert P2._FAKE_MEMORY_RE.search("Метрополитен помнит предшественников")
+    assert not P2._FAKE_MEMORY_RE.search("Раннер стоит возле стены завода")
+    ok("filters: цифры HUD, чужие интонации и память стен ловятся, одиночные цифры целы")
 
     assert P2._is_russian("Дробовик Reload+ — твой выбор.")
     assert not P2._is_russian("Chatting in your microcosmos while I watch you die?")
@@ -360,9 +363,11 @@ try:
     P2._remember(marker)
     assert P2._dedup(marker) is False
     assert P2._dedup("неон квиксильва зонтик параллакс") is True
+    P2._remember("Заводская стена хранит ваши тайны дольше, чем заслуживаете.")
+    assert P2._dedup("Стена хранит тайны долго, ночь — бесконечно.") is False
     P2._remember("[mocking] тестовая пометка")
     assert "[" not in P2._recent_texts(1)[0]
-    ok("filters: дедуп ловит повтор, remember хранит без тега")
+    ok("filters: дедуп ловит повтор и общий образ, remember хранит без тега")
 except Exception as e:
     fail("filters", f"{type(e).__name__}: {e}")
 
@@ -400,7 +405,7 @@ try:
     assert "Arachne" in _SCENE_SYSTEM and "NuCaloric" in _SCENE_SYSTEM
     ok("prompts: лор 2026 и оценка действий раннера на месте")
     assert "К раннеру обращайся «вы»" in _PHRASE_SYSTEM
-    assert "Не переноси детали прошлых реплик" in _PHRASE_SYSTEM
+    assert "Прошлые реплики в запросе даны только чтобы не повторяться" in _PHRASE_SYSTEM
     ok("prompts: фраза на «вы» и не тащит детали прошлого кадра")
     assert "2–3 короткими предложениями" in _PHRASE_SYSTEM
     assert "философский вывод" in _PHRASE_SYSTEM
@@ -419,6 +424,7 @@ try:
     assert "Не приписывай зданиям, станциям" in _PHRASE_SYSTEM
     assert "без канцелярита и причастных оборотов" in _PHRASE_SYSTEM
     assert "псевдофилософии" in _PHRASE_SYSTEM
+    assert "не переноси из них детали" in _PHRASE_SYSTEM
     assert "Не расшифровывай и не обыгрывай аббревиатуры" in _PHRASE_SYSTEM
     assert "аббревиатуры и латинские имена" in _SCENE_SYSTEM
     assert "Acme — это CyberAcme" in _PHRASE_SYSTEM

@@ -26,12 +26,45 @@ _last_texts_lock = threading.Lock()
 _last_texts: list[str] = []
 
 
+_WORD_STRIP = ".,!?;:…—–-\"'«»„“”()[]"
+_BIGRAM_STOP = frozenset({
+    "этот", "эта", "это", "эти", "ваш", "ваша", "ваше", "ваши", "вашего",
+    "вашей", "ваших", "вашу", "вашим", "вы", "они", "оно", "она", "его",
+    "её", "их", "для", "без", "при", "про", "над", "под", "через", "после",
+    "перед", "между", "если", "когда", "чтобы", "только", "даже", "ещё",
+    "еще", "уже", "будет", "будут", "быть", "был", "была", "было", "были",
+    "очень", "слишком", "какой", "какая", "какое", "какие", "который",
+    "которая", "которое", "которые", "меня", "тебя", "нас", "вас", "вами",
+    "нами", "ими", "ему", "ей", "им", "них", "нем", "ней", "тут", "там",
+    "тогда", "потом", "сейчас", "здесь", "куда", "откуда", "зачем",
+    "почему", "сколько", "столько", "также", "тоже", "ведь", "вот", "нет",
+    "или", "либо", "как", "что", "чем", "тем", "тот", "все", "всё", "вся",
+    "весь", "всех", "всем", "сам", "сама", "само", "сами", "пока", "снова",
+})
+
+
+def _bigrams(text: str) -> set[str]:
+    """Пары значимых слов: ловят повтор образа («стена хранит»), когда
+    первые 10 слов и набор слов уже расходятся."""
+    words = [w.strip(_WORD_STRIP).lower() for w in text.split()]
+    return {
+        f"{a} {b}"
+        for a, b in zip(words, words[1:])
+        if len(a) >= 4 and len(b) >= 4
+        and a not in _BIGRAM_STOP and b not in _BIGRAM_STOP
+    }
+
+
 def _dedup(text: str) -> bool:
     with _last_texts_lock:
         if not _last_texts:
             return True
         for prev in _last_texts:
             if _overlap(text, prev) > 0.6:
+                return False
+        grams = _bigrams(text)
+        for prev in _last_texts[-3:]:
+            if grams & _bigrams(prev):
                 return False
     return True
 
@@ -249,6 +282,14 @@ _FAIL_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Выдуманная память места («стена хранит тайны», «метрополитен помнит»):
+# ловится постом, потому что промпт модель соблюдает не всегда.
+_FAKE_MEMORY_RE = re.compile(
+    r"\b(?:стен\w*|метрополитен\w*|город\w*|завод\w*|станц\w*|здани\w*)\s+"
+    r"(?:хран\w+|помн\w+|таит|таят)\b",
+    re.IGNORECASE,
+)
+
 # Модель иногда отвечает по-английски (особенно если на кадре английские
 # надписи). Для русского стрима это брак: сравниваем долю кириллицы и латиницы,
 # имена и названия оружия латиницей при этом не мешают.
@@ -365,7 +406,10 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
         user_text += "\n" + facts
     recent = _recent_texts(2)
     if recent:
-        user_text += "\nНе повторяй прошлые реплики: " + " | ".join(recent)
+        user_text += (
+            "\nУже сказано (не повторяй и не переноси отсюда детали, объекты и места): "
+            + " | ".join(recent)
+        )
 
     messages = [
         {"role": "system", "content": prompts._PHRASE_SYSTEM},
@@ -431,6 +475,9 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
         text = fixed
     if _FAIL_RE.search(text):
         logger.info(f"Vision: чужая интонация, переспрос: {text[:160]}")
+        return _REJECT
+    if _FAKE_MEMORY_RE.search(text):
+        logger.info(f"Vision: выдуманная память места, переспрос: {text[:160]}")
         return _REJECT
     if _OPEN_RE.search(text):
         trimmed = _OPEN_DROP_RE.sub("", text).strip()
