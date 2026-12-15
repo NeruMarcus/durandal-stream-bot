@@ -401,7 +401,7 @@ try:
 
     assert "ТИП: описание" in _SCENE_SYSTEM
     assert "Ответ из одного слова" in _SCENE_SYSTEM
-    assert "Twitch Studio" in _SCENE_SYSTEM and "VS Code" in _SCENE_SYSTEM
+    assert "Twitch Studio" in _SCENE_SYSTEM and "VS Code" in _SCENE_SYSTEM and "Steam" in _SCENE_SYSTEM
     ok("prompts: сцена требует описание, а не одно слово-тип; не-игровые окна перечислены")
     assert "не угадывай" in _SCENE_SYSTEM and "имя игрока" in _SCENE_SYSTEM
     ok("prompts: сцена не угадывает названия и не путает ник с экипировкой")
