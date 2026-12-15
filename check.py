@@ -403,6 +403,12 @@ try:
     assert "Вы человек, да?" in _PHRASE_SYSTEM
     assert "Говори зрителю «вы»" in _CHAT_SYSTEM
     ok("prompts: манера русского дубля (бегун, вежливость, вопрос, угроза)")
+    assert "Капс, слипшиеся слова" in _SCENE_SYSTEM
+    assert "Никогда не цитируй надписи интерфейса" in _PHRASE_SYSTEM
+    assert "Не выдумывай метаморфозы" in _PHRASE_SYSTEM
+    assert "Не переименовывай объекты" in _PHRASE_SYSTEM
+    assert "Не ставь sarcastic больше чем в половине" in _PHRASE_SYSTEM
+    ok("prompts: защита от HUD-мусора, метаморфоз и переименований")
     assert "Смертным" not in _PHRASE_SYSTEM, "пример нарушает собственный запрет"
     assert "идиот" in _PHRASE_SYSTEM and "идиот" in _CHAT_SYSTEM
     assert "статуя" in _PHRASE_SYSTEM
