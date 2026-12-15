@@ -316,8 +316,11 @@ try:
     _slop = P._sanitize_scene("терминал UECS RZ-RD-BLUEPRINTS-MODELS-SYSTEMS-KEYPAD-TESTING")
     assert "BLUEPRINTS" not in _slop and "стилизованная надпись" in _slop, _slop
     assert P._sanitize_scene("KKV-XD12B") == "KKV-XD несколько B"
+    _word_price = P._sanitize_scene("Костюм стоимостью около семнадцати тысяч единиц валюты")
+    assert "семнадцати" not in _word_price and "указана цена" in _word_price, _word_price
+    assert "два врага" in P._sanitize_scene("два врага и один выход"), "числовые слова вне цен не тронуты"
     assert P._unbalanced_quotes('Уранус", ночь') and not P._unbalanced_quotes('"жив" или "мёртв"')
-    ok("personality: числа, HUD-слоп, Acme и регистр CyberAcme чистятся, непарные кавычки ловятся")
+    ok("personality: числа, цены словами, HUD-слоп, Acme чистятся, непарные кавычки ловятся")
 except Exception as e:
     fail("personality", f"{type(e).__name__}: {e}")
 
@@ -524,6 +527,13 @@ try:
         _P._describe_scene("x")
         assert len(_calls) == 1, _calls
         ok("сцена: нормальное описание -> без лишнего запроса")
+
+        _llm.chat = _scripted([
+            '[sarcastic] "ОК"? ОК"? Значит ли это, что ваша жизнь требует подтверждения?',
+        ])
+        _res = _P._phrase_from_scene("ГЕЙМПЛЕЙ: дверь с надписью ОК")
+        assert _res and "ОК" not in str(_res) and "подтверждения" in str(_res), _res
+        ok("фраза: два обрывка надписи подряд срезаются, непарная кавычка не остаётся")
     finally:
         _llm.chat = _orig_chat
 except Exception as e:

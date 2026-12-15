@@ -384,6 +384,23 @@ _CYBERACME_RE = re.compile(r"\bCyberacme\b", re.I)
 _SCENE_SLOP_RE = re.compile(
     r"\b[A-Z0-9]+(?:-[A-Z0-9]+){2,}\b|[A-Za-z0-9_]{24,}"
 )
+_NUMWORD_CORE = (
+    r"(?:одн|дв|тр|четыр|пят|шест|сем|восем|девят|десят|"
+    r"одиннадцат|двенадцат|тринадцат|четырнадцат|пятнадцат|шестнадцат|"
+    r"семнадцат|восемнадцат|девятнадцат|двадцат|тридцат|сорок|пятьдесят|"
+    r"шестьдесят|семьдесят|восемьдесят|девяносто|сто|двести|триста|"
+    r"четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот)\w*"
+)
+_SCENE_NUMWORD_PRICE_RE = re.compile(
+    rf"\b(?:около\s+|примерно\s+)?{_NUMWORD_CORE}"
+    rf"(?:\s+{_NUMWORD_CORE})?(?:\s+{_NUMWORD_CORE})?\s+"
+    r"(?:тысяч\w*|единиц\w*|валют\w*|кредит\w*|кред\w*|доллар\w*|рубл\w*|очк\w*)\b",
+    re.IGNORECASE,
+)
+_SCENE_NUMWORD_PCT_RE = re.compile(
+    rf"\b{_NUMWORD_CORE}\s*(?:%|процент\w*)",
+    re.IGNORECASE,
+)
 
 
 def _fix_brand_case(text: str) -> str:
@@ -395,7 +412,9 @@ def _sanitize_scene(desc: str) -> str:
     повторяет их словами, _NUMBER_RE дважды бракует фразу и уходит заготовка."""
     text = _SCENE_SLOP_RE.sub("стилизованная надпись", desc)
     text = _SCENE_PRICE_RE.sub("указана цена", text)
+    text = _SCENE_NUMWORD_PRICE_RE.sub("указана цена", text)
     text = _SCENE_PCT_RE.sub("указана доля", text)
+    text = _SCENE_NUMWORD_PCT_RE.sub("указана доля", text)
     text = _SCENE_NUM_RE.sub(" несколько ", text)
     text = re.sub(r"\s{2,}", " ", text).strip()
     text = _SCENE_ACME_RE.sub("CyberAcme", text)
@@ -469,8 +488,11 @@ def _phrase_from_scene(desc: str, temperature: float = 0.65) -> str | None | obj
         logger.info(f"Vision: модель повторила промпт, переспрос: {text[:160]}")
         return _REJECT
     # Отброшенное логируем текстом: иначе слепые «переспросы» не диагностировать.
-    leading = _strip_leading_screen_text(text)
-    if leading != text:
+    # Модель иногда лепит два обрывка подряд («ОК"? ОК"? …») — срезаем до двух.
+    for _ in range(2):
+        leading = _strip_leading_screen_text(text)
+        if leading == text:
+            break
         if not leading:
             logger.info(f"Vision: фраза из одной надписи, переспрос: {text[:160]}")
             return _REJECT
