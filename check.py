@@ -413,8 +413,11 @@ try:
     assert "Не переименовывай объекты" in _PHRASE_SYSTEM
     assert "Не придумывай объектам профессии" in _PHRASE_SYSTEM
     assert "Не переделывай странные названия" in _PHRASE_SYSTEM
+    assert "Acme — это CyberAcme" in _PHRASE_SYSTEM
+    assert "Корпорацию Acme пиши полностью — CyberAcme" in _SCENE_SYSTEM
+    assert "Последнее предложение — не ярлык" in _PHRASE_SYSTEM
     assert "Не ставь sarcastic больше чем в половине" in _PHRASE_SYSTEM
-    ok("prompts: защита от HUD-мусора, метаморфоз и переименований")
+    ok("prompts: защита от HUD-мусора, метаморфоз, переименований, Acme и финальный тезис")
     assert "Смертным" not in _PHRASE_SYSTEM, "пример нарушает собственный запрет"
     assert "идиот" in _PHRASE_SYSTEM and "идиот" in _CHAT_SYSTEM
     assert "статуя" in _PHRASE_SYSTEM
