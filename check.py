@@ -422,7 +422,9 @@ try:
     assert "Не расшифровывай и не обыгрывай аббревиатуры" in _PHRASE_SYSTEM
     assert "аббревиатуры и латинские имена" in _SCENE_SYSTEM
     assert "Acme — это CyberAcme" in _PHRASE_SYSTEM
+    assert "NuCaloric, Traxus, Sekiguchi" in _PHRASE_SYSTEM
     assert "Корпорацию Acme пиши полностью — CyberAcme" in _SCENE_SYSTEM
+    assert "не транслитерируй" in _SCENE_SYSTEM
     assert "Последнее предложение — не ярлык" in _PHRASE_SYSTEM
     assert "Не ставь sarcastic больше чем в половине" in _PHRASE_SYSTEM
     ok("prompts: защита от HUD-мусора, метаморфоз, переименований, Acme и финальный тезис")
